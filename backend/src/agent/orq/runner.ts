@@ -13,6 +13,7 @@ import { AVISO_BASICO } from './mode'
 import type { RunContextData, RunRow } from './runStore'
 import type { RunStatus, UiAction } from './types'
 import { informeDeRechazo, needsReview, reviewDraft } from './review'
+import { planTask } from './planner'
 
 // Un tramo de una tarea en segundo plano. El estado se guarda en agent_runs
 // después de cada turno, así el tramo siguiente continúa sin repetir pasos.
@@ -41,15 +42,16 @@ export async function claimSegment(pool: Pool, runId: string): Promise<RunRow | 
   return (rows[0] as RunRow | undefined) ?? null
 }
 
-function firstMessage(row: RunRow): string {
+function firstMessage(row: RunRow, pasos?: string[]): string {
   const plan = row.plan?.tipo === 'plan' ? row.plan : null
+  const finales = pasos?.length ? pasos : (plan?.pasos ?? [])
   const respuestas = plan?.preguntas
     .filter(p => row.answers?.[p.id])
     .map(p => `- ${p.texto} ${row.answers![p.id]}`)
   return scrubPii(
     [
       row.instruction,
-      ...(plan?.pasos.length ? ['', 'Plan:', ...plan.pasos.map((p, i) => `${i + 1}. ${p}`)] : []),
+      ...(finales.length ? ['', 'Plan:', ...finales.map((p, i) => `${i + 1}. ${p}`)] : []),
       ...(respuestas?.length ? ['', 'Respuestas del usuario:', ...respuestas] : []),
     ].join('\n')
   )
@@ -87,7 +89,6 @@ export async function runSegment(
   const registry = opts.registry ?? defaultToolRegistry
   const deadline = Date.now() + (opts.budgetMs ?? SEGMENT_BUDGET_MS)
   const state = row.state as RunState
-  state.contents ??= [{ role: 'user', parts: [{ text: firstMessage(row) }] }]
   state.step ??= 0
   state.pending ??= []
   state.uiActions ??= []
@@ -163,6 +164,29 @@ export async function runSegment(
       cubicadorContexto: state.context.cubicadorContexto,
       runId,
       model: env.AGENT_MODEL,
+    }
+    // Con respuestas del usuario, el planificador rehace los pasos una vez.
+    if (!state.contents) {
+      let pasos: string[] | undefined
+      const preguntas = row.plan?.tipo === 'plan' ? row.plan.preguntas : []
+      if (row.answers && preguntas.length) {
+        try {
+          const nuevo = await planTask(
+            ctx,
+            Object.fromEntries(
+              preguntas.filter(p => row.answers![p.id]).map(p => [p.texto, row.answers![p.id]])
+            )
+          )
+          const extra = costUsd(nuevo.model, nuevo.tokensIn, nuevo.tokensOut)
+          cost += extra
+          unsaved += extra
+          if (nuevo.tipo === 'plan') pasos = nuevo.pasos
+        } catch (error) {
+          if (!(error instanceof GatewayDownError)) throw error
+          logger.warn('Tarea del agente: no se pudo replanificar, sigue el plan inicial', { runId })
+        }
+      }
+      state.contents = [{ role: 'user', parts: [{ text: firstMessage(row, pasos) }] }]
     }
     const system = buildAgentSystemPrompt(ctx)
     const tools = registry.toFunctionDeclarations(ctx.userRole)

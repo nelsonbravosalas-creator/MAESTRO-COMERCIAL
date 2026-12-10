@@ -368,7 +368,7 @@ export function fromOpenAiResponse(data: OmniRouteResponse): LlmToolTurn | null 
   if (msg?.content) parts.push({ text: msg.content })
   const functionCalls: Array<{ name: string; args: Record<string, unknown>; id?: string }> = []
   for (const tc of Array.isArray(msg?.tool_calls) ? msg.tool_calls : []) {
-    let args: Record<string, unknown> = {}
+    let args: Record<string, unknown>
     try {
       args =
         typeof tc.function?.arguments === 'string'

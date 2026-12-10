@@ -2126,10 +2126,11 @@ function TabCotizacion() {
   })
 
   // Espera a que lleguen las líneas antes de armar el PDF pedido por el asistente.
+  const pdfButton = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     if (!pdfPedido || !hasItems) return
     useUiActions.setState({ intent: null })
-    void handlePdf()
+    pdfButton.current?.click()
   }, [pdfPedido, hasItems])
 
   const sessionUser = useMemo(() => {
@@ -2266,7 +2267,12 @@ function TabCotizacion() {
           <span className="btn-act-icon">&lt;/&gt;</span>
           Descargar HTML
         </button>
-        <button className="btn-act btn-act-print" onClick={handlePdf} disabled={loadingPdf}>
+        <button
+          ref={pdfButton}
+          className="btn-act btn-act-print"
+          onClick={handlePdf}
+          disabled={loadingPdf}
+        >
           <span>🖨</span>
           {loadingPdf ? 'Generando...' : 'Descargar PDF'}
         </button>

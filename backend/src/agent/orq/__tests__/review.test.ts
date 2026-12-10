@@ -133,12 +133,10 @@ describe('revisión dentro de una tarea', () => {
     const executor = [turn('', 'escribir'), turn('v1')]
     orq.mockImplementation(async (role: string) => {
       if (role === 'executor') return executor.shift()
-      for (const a of db_ref!.pending) a.expires_at = new Date(0)
+      for (const a of db.pending) a.expires_at = new Date(0)
       return ok()
     })
-    let db_ref: ReturnType<typeof fakePool> | undefined
     const db = fakePool()
-    db_ref = db
     const created = await createRun(db.pool, {
       userId: 'u1',
       instruction: 'cambia',

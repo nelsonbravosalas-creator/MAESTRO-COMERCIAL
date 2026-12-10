@@ -73,4 +73,15 @@ describe('/api/chatbot/runs', () => {
     expect(kickRun).toHaveBeenCalledWith(db.pool, run.id)
     expect((await send()).status).toBe(409)
   })
+
+  it('consultar una tarea detenida la reanuda; una reciente no', async () => {
+    const { app, db, run, url } = await setup(0)
+    const get = () => request(app).get(url).set('Authorization', auth(U1))
+    vi.mocked(kickRun).mockClear()
+    await get()
+    expect(kickRun).not.toHaveBeenCalled()
+    db.runs.get(run.id)!.updated_at = new Date(Date.now() - 300_000)
+    await get()
+    expect(kickRun).toHaveBeenCalledTimes(1)
+  })
 })

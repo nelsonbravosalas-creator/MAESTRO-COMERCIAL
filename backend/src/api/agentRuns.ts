@@ -1,3 +1,5 @@
+import { timingSafeEqual } from 'crypto'
+import { waitUntil } from '@vercel/functions'
 import { Router } from 'express'
 import { Pool } from 'pg'
 import { authMiddleware, AuthRequest } from '../middleware/auth'
@@ -5,13 +7,32 @@ import { validate } from '../middleware/validate'
 import { uuidParams } from '../schemas/common'
 import { runAnswersSchema } from '../schemas/agentRuns'
 import { cancelRun, continueRun, getRun, setAnswers } from '../agent/orq/runStore'
-import { kickRun } from '../agent/orq/chain'
+import { kickRun, runAndChain } from '../agent/orq/chain'
 import { logger } from '../utils/logger'
+import { env } from '../config/env'
+
+function secretOk(received: string | undefined): boolean {
+  const expected = env.ORQ_INTERNAL_SECRET
+  if (!expected || !received) return false
+  const a = Buffer.from(received)
+  const b = Buffer.from(expected)
+  return a.length === b.length && timingSafeEqual(a, b)
+}
 
 export const createAgentRunsRouter = (pool: Pool) => {
   const router = Router()
-  router.use(authMiddleware)
   const params = uuidParams('id')
+
+  // Llamada interna entre tramos: sin sesión, autenticada con el secreto.
+  router.post('/:id/segment', validate({ params }), (req, res) => {
+    if (!secretOk(req.header('x-orq-secret'))) {
+      return res.status(401).json({ error: 'No autorizado' })
+    }
+    waitUntil(runAndChain(pool, String(req.params.id)))
+    return res.status(202).json({ ok: true })
+  })
+
+  router.use(authMiddleware)
 
   // Todas las rutas comprueban primero que la tarea sea del usuario (404 si no).
   const handle =

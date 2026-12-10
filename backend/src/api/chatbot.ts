@@ -6,6 +6,7 @@ import { env } from '../config/env'
 import { authMiddleware, AuthRequest } from '../middleware/auth'
 import { validate } from '../middleware/validate'
 import { runAgentLoop } from '../agent/loop'
+import { resolveMode } from '../agent/orq/mode'
 import { borradorActivo } from '../cubicador/borradores'
 import { resumirFicha } from '../cubicador/ejecutar'
 import { defaultToolRegistry } from '../agent/registry'
@@ -400,8 +401,10 @@ export const createChatbotRouter = (pool: Pool) => {
         ? await buildLlmGraphContext(pool, seedIds).catch(() => '')
         : ''
 
-      const isAgentMode =
-        env.AGENT_MODE || Boolean((req.body as Record<string, unknown>)?.agent_mode)
+      // El usuario que elige «Clásico» (agent_mode false) no entra a la orquestación.
+      const pedido = (req.body as { agent_mode?: boolean }).agent_mode
+      const modo = pedido === false ? { mode: 'actual' as const } : await resolveMode(pool)
+      const isAgentMode = modo.mode !== 'actual' || env.AGENT_MODE || Boolean(pedido)
       if (isAgentMode) {
         // Borrador del cubicador en curso: una falla degrada a "sin borrador", nunca bloquea el turno.
         const borrador = userId ? await borradorActivo(pool, userId).catch(() => null) : null
@@ -425,6 +428,7 @@ export const createChatbotRouter = (pool: Pool) => {
               : 200
           return res.status(statusCode).json({
             reply: agentResult.reply,
+            ...(modo.mode !== 'actual' ? { modo: modo.mode, aviso: modo.aviso } : {}),
             pasos: agentResult.steps.map(s => s.summary),
             steps: agentResult.steps,
             notas: agentResult.notas,

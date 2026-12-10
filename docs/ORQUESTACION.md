@@ -22,8 +22,11 @@ Si OmniRoute no responde, contesta Gemini en **modo básico** (sin planificador 
 - [ ] Verificar en OmniRoute los ids de modelo, el uso de herramientas, `reasoning_effort` y los precios
       (la tabla de `backend/src/agent/orq/budget.ts` es una estimación).
 - [ ] Crear el túnel de Cloudflare publicando **solo** `^/v1/` (nunca `/dashboard` ni `/api`).
-- [ ] Aplicar la migración `0029-agent-orquestado` (`npm run migrate:up` en `backend/`). La base de
-      producción la comparte el bot de Subcontrataley: solo `up`, nunca `down` ni reinicios.
+
+**Migración `0029-agent-orquestado`:** se aplica sola contra producción al fusionar en `master` (job
+`migrate-production` de CI). Solo agrega columnas y estados. Conviene probarla antes en una rama de
+Neon, porque la base la comparte el bot de Subcontrataley. No activar `ORQ_ENABLED` hasta que ese
+job haya terminado bien.
 
 ## Variables
 

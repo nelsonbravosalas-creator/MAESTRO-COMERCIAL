@@ -54,6 +54,25 @@ export const envSchema = z.object({
     .transform(v => (v?.trim() ? v.trim() : undefined)),
   LOCAL_LLM_MODEL: z.string().default('qwen2.5:7b'),
   LLM_ROUTING_STRATEGY: z.enum(['hybrid', 'cloud_only', 'local_only']).default('hybrid'),
+  // Agente orquestado (docs/superpowers/specs/2026-12-09-agente-orquestado-design.md).
+  ORQ_ENABLED: z
+    .union([z.boolean(), z.string()])
+    .optional()
+    .transform(v => v === true || v === 'true' || v === '1')
+    .default(false),
+  ORQ_GATEWAY_URL: z
+    .string()
+    .optional()
+    .transform(v => (v?.trim() ? v.trim() : undefined)),
+  ORQ_GATEWAY_KEY: z.string().optional(),
+  ORQ_INTERNAL_SECRET: z.string().optional(),
+  ORQ_MODEL_PLANNER: z.string().default('anthropic/claude-opus-5-5'),
+  ORQ_MODEL_EXECUTOR: z.string().default('anthropic/claude-haiku-5-5'),
+  ORQ_MODEL_REVIEWER: z.string().default('gemini/gemini-pro-latest'),
+  ORQ_MODEL_QA: z.string().default('anthropic/claude-opus-5-5'),
+  ORQ_MAX_STEPS: z.coerce.number().int().positive().default(20),
+  ORQ_MAX_TASK_USD: z.coerce.number().positive().default(1),
+  ORQ_MAX_MONTH_USD: z.coerce.number().positive().default(30),
 })
 
 export type Env = z.infer<typeof envSchema>

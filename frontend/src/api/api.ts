@@ -766,6 +766,44 @@ export interface ChatMessageResponse {
   muestras?: Array<{ precio: number; fuente_url: string; tienda: string }>
   advertencia?: string | null
   cubicador?: EstadoCubicador
+  /** Orquestación: tarea creada, modo usado, aviso y acciones de pantalla. */
+  run?: RunView
+  modo?: 'orq' | 'basico'
+  aviso?: string
+  ui_actions?: UiAction[]
+}
+
+export interface RunPregunta {
+  id: string
+  texto: string
+  opciones: string[]
+}
+
+export type UiAction =
+  { type: 'abrir'; page: string; id?: string } | { type: 'pdf'; quotationId: string }
+
+export interface RunView {
+  id: string
+  status:
+    | 'planning'
+    | 'waiting_answers'
+    | 'queued'
+    | 'running'
+    | 'needs_input'
+    | 'done'
+    | 'budget_exhausted'
+    | 'error'
+    | 'cancelled'
+  plan?:
+    | { tipo: 'directa' }
+    | { tipo: 'plan'; resumen: string; pasos: string[]; preguntas: RunPregunta[] }
+  pasos: string[]
+  reply?: string
+  aviso?: string
+  acciones_pendientes?: ChatPendingAction[]
+  ui_actions?: UiAction[]
+  cost_usd: number
+  updated_at: string
 }
 
 export interface ChatActionResponse {
@@ -1151,6 +1189,12 @@ export const api = {
     )
     return { ...raw, quotation: raw.quotation ? toMasterQuotation(raw.quotation) : undefined }
   },
+
+  getRun: (id: string) => get<{ run: RunView }>(`/api/chatbot/runs/${id}`),
+  answerRun: (id: string, answers: Record<string, string>) =>
+    post<{ run: RunView }>(`/api/chatbot/runs/${id}/answers`, { answers }),
+  continueRun: (id: string) => post<{ run: RunView }>(`/api/chatbot/runs/${id}/continue`, {}),
+  cancelRun: (id: string) => post<{ run: RunView }>(`/api/chatbot/runs/${id}/cancel`, {}),
 
   confirmChatbotAction: async (id: string): Promise<ChatActionResponse> => {
     const raw = await post<{

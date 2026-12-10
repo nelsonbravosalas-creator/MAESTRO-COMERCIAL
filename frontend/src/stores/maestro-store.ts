@@ -1,3 +1,4 @@
+import { showToast } from './uiStore'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import {
@@ -344,6 +345,8 @@ interface MaestroState {
 
   // ── API sync
   loadData: () => Promise<void>
+  /** Trae lo que el asistente cambió, sin pisar lo que no se ha guardado. */
+  refreshAfterAgent: () => Promise<void>
   forceSyncAll: () => Promise<{ pushed: number; pulled: number; errors: number }>
   reloadActive: () => Promise<void>
 
@@ -519,11 +522,17 @@ export const useMaestro = create<MaestroState>()(
           // "Materiales Eléctricos" vive en su propia tabla — no viene en
           // GET /api/catalog, se mergea acá al mismo shape que el resto.
           catalogsFromAPI.ele = electricalItems
+          let conflicto = false
           set(s => {
             // El endpoint GET /api/quotations es liviano (sin line_items ni terms).
             // Mergeamos preservando los datos locales ya cargados en el store.
             const mergedQuotations = serverQuotations.map(serverQ => {
               const localQ = s.quotations.find(lq => lq.id === serverQ.id)
+              // Lo que se está editando y no se ha guardado nunca se pisa.
+              if (s.unsaved && localQ && localQ.id === s.activeId) {
+                if (serverQ.version !== localQ.version) conflicto = true
+                return { ...toPersistedQuotation(localQ), mtc_active_system: 0 }
+              }
               // Si el servidor tiene una versión más nueva (guardada desde otro
               // dispositivo), los items/terms locales están obsoletos y no hay que
               // preservarlos — si no, un dispositivo que ya cacheó una versión vieja
@@ -564,10 +573,26 @@ export const useMaestro = create<MaestroState>()(
               apiReady: true,
             }
           })
+          if (conflicto) {
+            showToast(
+              'Hay cambios sin guardar: recarga la cotización para ver lo que hizo el asistente',
+              'error'
+            )
+          }
         } catch (err) {
           console.warn('[maestro] Backend no disponible, usando datos locales:', err)
           set({ apiReady: false })
         }
+      },
+
+      refreshAfterAgent: async () => {
+        const { activeId, quotations } = get()
+        const before = quotations.find(q => q.id === activeId)
+        await get().loadData()
+        // Con cambios sin guardar, loadData ya conservó la copia local y avisó.
+        if (get().unsaved) return
+        const fresh = get().quotations.find(q => q.id === activeId)
+        if (fresh && before && fresh.version !== before.version) await get().reloadActive()
       },
 
       forceSyncAll: async () => {

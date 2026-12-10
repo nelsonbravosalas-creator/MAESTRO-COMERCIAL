@@ -1,6 +1,7 @@
 import { Pool } from 'pg'
 import { ChatbotProactiveNote } from '../services/chatbotOps'
 import type { EstadoCubicador } from '../cubicador/ejecutar'
+import type { UiAction } from './orq/types'
 
 export interface AgentContext {
   pool: Pool
@@ -22,6 +23,8 @@ export interface AgentToolResult {
   summary: string
   mutatedQuotation?: unknown
   mutatedRule?: unknown
+  /** Algo que el navegador debe abrir o descargar. */
+  uiAction?: UiAction
   notas?: ChatbotProactiveNote[]
   cubicador?: EstadoCubicador
   priceData?: {
@@ -69,6 +72,7 @@ export interface AgentRunResult {
   notas?: ChatbotProactiveNote[]
   acciones_pendientes?: Array<{ id: string; tool: string; summary: string; expires_at: string }>
   quotation?: unknown
+  ui_actions?: UiAction[]
   rule?: unknown
   material?: string
   precio_medio?: number

@@ -106,7 +106,7 @@ const generationConfigFor = (opts: {
   ...(opts.json ? { responseMimeType: 'application/json' } : {}),
 })
 
-interface OmniRouteResponse {
+export interface OmniRouteResponse {
   choices?: Array<{
     message?: {
       role?: string
@@ -315,6 +315,85 @@ export interface LlmToolTurn {
   usage: { tokensIn: number; tokensOut: number }
 }
 
+/** Conversión Gemini -> OpenAI /chat/completions (OmniRoute, Ollama, pasarela de orquestación). */
+export function toOpenAiMessages(
+  system: string,
+  contents: GeminiContent[]
+): Array<Record<string, unknown>> {
+  const messages: Array<Record<string, unknown>> = []
+  if (system) messages.push({ role: 'system', content: system })
+  for (const c of contents) {
+    const text = c.parts
+      .filter(p => p.text)
+      .map(p => p.text)
+      .join('\n')
+    if (c.role === 'user') {
+      if (text) messages.push({ role: 'user', content: text })
+      for (const p of c.parts) {
+        if (p.functionResponse) {
+          messages.push({
+            role: 'tool',
+            tool_call_id: p.functionResponse.id || `call_${p.functionResponse.name}`,
+            content: JSON.stringify(p.functionResponse.response ?? {}),
+          })
+        }
+      }
+      continue
+    }
+    const fnParts = c.parts.filter(p => p.functionCall?.name)
+    if (fnParts.length > 0) {
+      messages.push({
+        role: 'assistant',
+        content: text || null,
+        tool_calls: fnParts.map(p => ({
+          id: p.functionCall!.id || `call_${p.functionCall!.name}`,
+          type: 'function',
+          function: {
+            name: p.functionCall!.name,
+            arguments: JSON.stringify(p.functionCall!.args ?? {}),
+          },
+        })),
+      })
+    } else if (text) {
+      messages.push({ role: 'assistant', content: text })
+    }
+  }
+  return messages
+}
+
+/** Conversión de la respuesta OpenAI al turno interno. `null` si vino vacía. */
+export function fromOpenAiResponse(data: OmniRouteResponse): LlmToolTurn | null {
+  const msg = data?.choices?.[0]?.message
+  const parts: GeminiPart[] = []
+  if (msg?.content) parts.push({ text: msg.content })
+  const functionCalls: Array<{ name: string; args: Record<string, unknown>; id?: string }> = []
+  for (const tc of Array.isArray(msg?.tool_calls) ? msg.tool_calls : []) {
+    let args: Record<string, unknown>
+    try {
+      args =
+        typeof tc.function?.arguments === 'string'
+          ? (JSON.parse(tc.function.arguments) as Record<string, unknown>)
+          : ((tc.function?.arguments as unknown as Record<string, unknown>) ?? {})
+    } catch {
+      args = {}
+    }
+    const name = tc.function?.name ?? ''
+    parts.push({ functionCall: { name, args, id: tc.id } })
+    functionCalls.push({ name, args, id: tc.id })
+  }
+  const text = msg?.content ?? ''
+  if (functionCalls.length === 0 && !text.trim()) return null
+  return {
+    modelContent: { role: 'model', parts },
+    functionCalls,
+    text,
+    usage: {
+      tokensIn: data?.usage?.prompt_tokens ?? 0,
+      tokensOut: data?.usage?.completion_tokens ?? 0,
+    },
+  }
+}
+
 /**
  * Una vuelta del bucle agentico: manda la conversacion (con los
  * functionResponse acumulados) y devuelve lo que el modelo decidio -- llamar
@@ -331,52 +410,7 @@ export async function callLlmWithTools(
 
   if (strategy !== 'cloud_only' && localConfig) {
     try {
-      const openAiMessages: Array<Record<string, unknown>> = []
-      if (opts.systemInstruction) {
-        openAiMessages.push({ role: 'system', content: opts.systemInstruction })
-      }
-      for (const c of contents) {
-        if (c.role === 'user') {
-          const textParts = c.parts.filter(p => p.text)
-          if (textParts.length > 0) {
-            openAiMessages.push({
-              role: 'user',
-              content: textParts.map(p => p.text).join('\n'),
-            })
-          }
-          for (const p of c.parts) {
-            if (p.functionResponse) {
-              openAiMessages.push({
-                role: 'tool',
-                tool_call_id: p.functionResponse.id || `call_${p.functionResponse.name}`,
-                content: JSON.stringify(p.functionResponse.response ?? {}),
-              })
-            }
-          }
-        } else if (c.role === 'model') {
-          const textParts = c.parts.filter(p => p.text)
-          const fnParts = c.parts.filter(p => p.functionCall?.name)
-          if (fnParts.length > 0) {
-            openAiMessages.push({
-              role: 'assistant',
-              content: textParts.length > 0 ? textParts.map(p => p.text).join('\n') : null,
-              tool_calls: fnParts.map(p => ({
-                id: p.functionCall!.id || `call_${p.functionCall!.name}`,
-                type: 'function',
-                function: {
-                  name: p.functionCall!.name,
-                  arguments: JSON.stringify(p.functionCall!.args ?? {}),
-                },
-              })),
-            })
-          } else if (textParts.length > 0) {
-            openAiMessages.push({
-              role: 'assistant',
-              content: textParts.map(p => p.text).join('\n'),
-            })
-          }
-        }
-      }
+      const openAiMessages = toOpenAiMessages(opts.systemInstruction, contents)
 
       const openAiTools =
         opts.functionDeclarations.length > 0
@@ -402,44 +436,8 @@ export async function callLlmWithTools(
         opts.timeoutMs
       )
 
-      const choice = data?.choices?.[0]
-      const msg = choice?.message
-      const parts: GeminiPart[] = []
-      if (msg?.content) {
-        parts.push({ text: msg.content })
-      }
-      const functionCalls: Array<{ name: string; args: Record<string, unknown>; id?: string }> = []
-      if (Array.isArray(msg?.tool_calls)) {
-        for (const tc of msg.tool_calls) {
-          let args: Record<string, unknown> = {}
-          try {
-            args =
-              typeof tc.function?.arguments === 'string'
-                ? (JSON.parse(tc.function.arguments) as Record<string, unknown>)
-                : ((tc.function?.arguments as unknown as Record<string, unknown>) ?? {})
-          } catch {
-            args = {}
-          }
-          const fnName = tc.function?.name ?? ''
-          parts.push({
-            functionCall: { name: fnName, args, id: tc.id },
-          })
-          functionCalls.push({ name: fnName, args, id: tc.id })
-        }
-      }
-
-      const text = msg?.content ?? ''
-      if (functionCalls.length > 0 || text.trim()) {
-        return {
-          modelContent: { role: 'model', parts },
-          functionCalls,
-          text,
-          usage: {
-            tokensIn: data?.usage?.prompt_tokens ?? 0,
-            tokensOut: data?.usage?.completion_tokens ?? 0,
-          },
-        }
-      }
+      const turn = fromOpenAiResponse(data)
+      if (turn) return turn
     } catch (localErr) {
       const msg = localErr instanceof Error ? localErr.message : String(localErr)
       logger.warn(`${localConfig.provider} with tools falló; degradando a Gemini directo`, {

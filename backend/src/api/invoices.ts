@@ -31,6 +31,24 @@ function resolveDueDate(
   return d.toISOString().slice(0, 10)
 }
 
+export const applyInvoiceStatus = async (
+  pool: Pool,
+  invoiceId: string,
+  { status, is_factored }: { status: string; is_factored?: boolean | null }
+) => {
+  const result = await pool.query(
+    `UPDATE invoices
+        SET status = $1,
+            is_factored = COALESCE($2, is_factored),
+            updated_at = NOW()
+      WHERE id = $3
+        AND deleted_at IS NULL
+      RETURNING *`,
+    [status, is_factored, invoiceId]
+  )
+  return result.rows[0] ?? null
+}
+
 export const createInvoicesRouter = (pool: Pool) => {
   const router = Router()
   router.use(authMiddleware)
@@ -672,21 +690,9 @@ export const createInvoicesRouter = (pool: Pool) => {
   // ── Estado del documento ───────────────────────────────────────────────
   const updateStatus = async (req: AuthRequest, res: any) => {
     try {
-      const { status, is_factored } = req.body
-
-      const result = await pool.query(
-        `UPDATE invoices
-            SET status = $1,
-                is_factored = COALESCE($2, is_factored),
-                updated_at = NOW()
-          WHERE id = $3
-            AND deleted_at IS NULL
-          RETURNING *`,
-        [status, is_factored, req.params.id]
-      )
-
-      if (result.rows.length === 0) return res.status(404).json({ error: 'Invoice not found' })
-      return res.json(result.rows[0])
+      const row = await applyInvoiceStatus(pool, String(req.params.id), req.body)
+      if (!row) return res.status(404).json({ error: 'Invoice not found' })
+      return res.json(row)
     } catch (error: any) {
       logger.error('Update invoice status error', {
         error: error.message,

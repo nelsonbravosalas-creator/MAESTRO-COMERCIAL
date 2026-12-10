@@ -18,6 +18,49 @@ const VALID_STATUS = ['planning', 'in_progress', 'completed', 'paused', 'cancell
 const normalizeStatus = (status: string | undefined) =>
   VALID_STATUS.includes(status ?? '') ? status : 'planning'
 
+/**
+ * Actualiza una obra. Lo que no se envía se conserva (también el estado);
+ * `end_date` presente en null la borra.
+ */
+export const applyProjectUpdate = async (
+  pool: Pool,
+  projectId: string,
+  patch: {
+    name?: string | null
+    status?: string | null
+    start_date?: string | null
+    end_date?: string | null
+    budget?: number | null
+    progress_pct?: number | null
+  }
+) => {
+  const { name, status, start_date, end_date, budget, progress_pct } = patch
+  const result = await pool.query(
+    `UPDATE projects
+        SET name = COALESCE($1, name),
+            status = COALESCE($2, status),
+            start_date = COALESCE($3, start_date),
+            end_date = CASE WHEN $8::boolean THEN $4::date ELSE end_date END,
+            budget = COALESCE($5, budget),
+            progress_pct = COALESCE($6, progress_pct),
+            updated_at = NOW()
+      WHERE id = $7
+        AND deleted_at IS NULL
+      RETURNING *`,
+    [
+      name || null,
+      status ? normalizeStatus(status) : null,
+      start_date || null,
+      end_date || null,
+      budget != null ? Number(budget) : null,
+      progress_pct != null ? Number(progress_pct) : null,
+      projectId,
+      end_date !== undefined,
+    ]
+  )
+  return result.rows[0] ?? null
+}
+
 export const createProjectsRouter = (pool: Pool) => {
   const router = Router()
   router.use(authMiddleware)
@@ -158,32 +201,12 @@ export const createProjectsRouter = (pool: Pool) => {
     validate({ params: uuidParams('id'), body: projectUpdateSchema }),
     async (req: AuthRequest, res) => {
       try {
-        const { name, status, start_date, end_date, budget, progress_pct } = req.body
-        const result = await pool.query(
-          `UPDATE projects
-            SET name = COALESCE($1, name),
-                status = $2,
-                start_date = COALESCE($3, start_date),
-                end_date = $4,
-                budget = COALESCE($5, budget),
-                progress_pct = COALESCE($6, progress_pct),
-                updated_at = NOW()
-          WHERE id = $7
-            AND deleted_at IS NULL
-          RETURNING *`,
-          [
-            name || null,
-            normalizeStatus(status),
-            start_date || null,
-            end_date || null,
-            budget != null ? Number(budget) : null,
-            progress_pct != null ? Number(progress_pct) : null,
-            req.params.id,
-          ]
-        )
-
-        if (result.rows.length === 0) return res.status(404).json({ error: 'Project not found' })
-        return res.json(result.rows[0])
+        const row = await applyProjectUpdate(pool, String(req.params.id), {
+          ...req.body,
+          end_date: req.body.end_date ?? null,
+        })
+        if (!row) return res.status(404).json({ error: 'Project not found' })
+        return res.json(row)
       } catch (error: any) {
         logger.error('Update project error', { error: error.message, projectId: req.params.id })
         return res.status(500).json({ error: 'Failed to update project' })

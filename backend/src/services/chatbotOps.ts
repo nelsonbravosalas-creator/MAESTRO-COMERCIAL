@@ -54,7 +54,8 @@ export const PRECIO_STALE_DAYS = 25
 // ninguno de estos tres patrones.
 const RUT_RE = /\b\d{1,2}\.?\d{3}\.?\d{3}-[\dkK]\b/g
 const EMAIL_RE = /[\w.+-]+@[\w-]+\.[a-zA-Z]{2,}/g
-const PHONE_RE = /(?:\+?56[\s.-]?)?(?:9[\s.-]?)\d{4}[\s.-]?\d{4}\b/g
+// Los bordes evitan confundir un monto ("912345678.00") con un teléfono.
+const PHONE_RE = /(?<!\d)(?<!\d\.)(?:\+?56[\s.-]?)?(?:9[\s.-]?)\d{4}[\s.-]?\d{4}(?!\.?\d)/g
 
 /**
  * Enmascara RUT/email/telefono en texto libre antes de que ese texto llegue
@@ -64,6 +65,28 @@ const PHONE_RE = /(?:\+?56[\s.-]?)?(?:9[\s.-]?)\d{4}[\s.-]?\d{4}\b/g
  */
 export function scrubPii(text: string): string {
   return text.replace(RUT_RE, '[RUT]').replace(EMAIL_RE, '[EMAIL]').replace(PHONE_RE, '[TELEFONO]')
+}
+
+/**
+ * Limpia solo los textos de una estructura. Un JSON serializado se abre antes,
+ * para que sus números sigan siendo números.
+ */
+export function scrubDeep(value: unknown): unknown {
+  if (typeof value === 'string') {
+    if (/^\s*[{[]/.test(value)) {
+      try {
+        return JSON.stringify(scrubDeep(JSON.parse(value)))
+      } catch {
+        // no era JSON
+      }
+    }
+    return scrubPii(value)
+  }
+  if (Array.isArray(value)) return value.map(scrubDeep)
+  if (value && typeof value === 'object' && !(value instanceof Date)) {
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, scrubDeep(v)]))
+  }
+  return value
 }
 
 // Persona del asistente: construye criterio con el tiempo a partir de lo

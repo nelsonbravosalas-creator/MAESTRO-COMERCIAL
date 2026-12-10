@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react'
+import { useUiActions } from '../stores/uiActionsStore'
 import '../styles/Quotations.css'
 import {
   useMaestro,
@@ -2116,6 +2117,21 @@ function TabCotizacion() {
   const [loadingDocx, setLoadingDocx] = useState(false)
   const [loadingPdf, setLoadingPdf] = useState(false)
   const docRef = useRef<HTMLDivElement>(null)
+  const pdfPedido = useUiActions(
+    s => s.intent?.pdf && s.intent.id === useMaestro.getState().activeId
+  )
+  const hasItems = useMaestro(s => {
+    const current = s.quotations.find(x => x.id === s.activeId)
+    return !!current && Object.values(current.items).some(list => list.length > 0)
+  })
+
+  // Espera a que lleguen las líneas antes de armar el PDF pedido por el asistente.
+  const pdfButton = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (!pdfPedido || !hasItems) return
+    useUiActions.setState({ intent: null })
+    pdfButton.current?.click()
+  }, [pdfPedido, hasItems])
 
   const sessionUser = useMemo(() => {
     try {
@@ -2251,7 +2267,12 @@ function TabCotizacion() {
           <span className="btn-act-icon">&lt;/&gt;</span>
           Descargar HTML
         </button>
-        <button className="btn-act btn-act-print" onClick={handlePdf} disabled={loadingPdf}>
+        <button
+          ref={pdfButton}
+          className="btn-act btn-act-print"
+          onClick={handlePdf}
+          disabled={loadingPdf}
+        >
           <span>🖨</span>
           {loadingPdf ? 'Generando...' : 'Descargar PDF'}
         </button>
@@ -2458,6 +2479,15 @@ export const Quotations: React.FC<{
   const [syncStatus, setSyncStatus] = useState<'idle' | 'ok' | 'err'>('idle')
   const { activeTab, setTab, unsaved, saveActive, reloadActive } = useMaestro()
   const active = useActiveQuotation()
+  const intent = useUiActions(s => s.intent)
+
+  // El asistente pidió abrir esta cotización (y quizás su PDF).
+  useEffect(() => {
+    if (!intent || active?.id !== intent.id) return
+    setView('edit')
+    if (intent.pdf) setTab('coti')
+    else useUiActions.setState({ intent: null })
+  }, [intent, active?.id, setTab])
 
   const goList = () => {
     // Fire-and-forget: no bloqueamos la navegación, pero si falla (p.ej. sin

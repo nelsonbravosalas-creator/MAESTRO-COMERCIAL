@@ -34,7 +34,7 @@ function sanitizeForAudit(obj: unknown): unknown {
   return String(obj)
 }
 
-function buildAgentSystemPrompt(ctx: AgentContext): string {
+export function buildAgentSystemPrompt(ctx: AgentContext): string {
   return [
     PERSONA_PROMPT,
     '',
@@ -106,7 +106,7 @@ async function recordRunStart(pool: Pool, runId: string, ctx: AgentContext): Pro
   }
 }
 
-async function recordStepAudit(
+export async function recordStepAudit(
   pool: Pool,
   runId: string,
   tenantId: string | null | undefined,
@@ -159,6 +159,82 @@ async function recordRunEnd(
       error: errorMessage(err),
       runId,
     })
+  }
+}
+
+/**
+ * Ejecuta una llamada del modelo con las reglas de siempre: herramienta
+ * conocida, permitida para el rol, y las escrituras solo quedan propuestas.
+ */
+export async function executeToolCall(
+  call: { name: string; args: Record<string, unknown> },
+  ctx: AgentContext,
+  registry: ToolRegistry
+): Promise<{ result: AgentToolResult; error?: string; pending?: PendingActionRef }> {
+  const fail = (error: string, summary: string, extra?: Record<string, unknown>) => ({
+    error,
+    result: { output: { error, ...extra }, summary },
+  })
+  const tool = registry.getTool(call.name)
+  if (!tool) {
+    return fail(
+      `Herramienta desconocida: "${call.name}"`,
+      `Intento de llamada a herramienta desconocida: ${call.name}`
+    )
+  }
+  // El modelo solo ve las herramientas de su rol, pero puede pedir otra igual.
+  // Se rechaza aquí, no solo en la declaración.
+  if (!registry.getToolsForRole(ctx.userRole).includes(tool)) {
+    return fail(
+      `Herramienta no disponible para tu rol: "${call.name}"`,
+      `Herramienta fuera de rol: ${call.name}`
+    )
+  }
+  // Control de escrituras: no se ejecuta; queda como propuesta que el usuario
+  // confirma o cancela desde el chat.
+  if (tool.kind === 'write') {
+    try {
+      if (!ctx.userId) {
+        throw new Error('Se requiere una sesión de usuario para proponer un cambio.')
+      }
+      const args = tool.prepare ? await tool.prepare(call.args, ctx) : call.args
+      const summary = describeWriteAction(tool, call.name, args)
+      const pending = await createPendingAction(ctx.pool, {
+        runId: ctx.runId,
+        tenantId: ctx.tenantId,
+        userId: ctx.userId,
+        tool: call.name,
+        args,
+        summary,
+      })
+      return {
+        pending,
+        result: {
+          output: {
+            status: 'pendiente_confirmacion',
+            accion_id: pending.id,
+            resumen: summary,
+            mensaje: 'Aún no se ejecutó. Solo se ejecuta si el usuario la confirma.',
+          },
+          summary: `Propuesta pendiente de confirmación: ${summary}`,
+        },
+      }
+    } catch (err) {
+      const error = errorMessage(err)
+      // A-21: las opciones también pasan por scrubPii (solo nombres, nunca RUT).
+      const opciones = sanitizeForAudit(asHttpError(err).payload?.opciones)
+      return fail(
+        error,
+        `No se pudo registrar la propuesta de ${call.name}: ${error}`,
+        opciones ? { opciones } : undefined
+      )
+    }
+  }
+  try {
+    return { result: await tool.execute(call.args, ctx) }
+  } catch (err) {
+    const error = errorMessage(err)
+    return fail(error, `Error ejecutando ${call.name}: ${error}`)
   }
 }
 
@@ -229,72 +305,10 @@ export async function runAgentLoop(
       for (const call of turn.functionCalls) {
         stepCount++
         const stepStart = Date.now()
-        const tool = registry.getTool(call.name)
-
-        let toolResult: AgentToolResult
-        let stepError: string | undefined = undefined
-
-        if (!tool) {
-          stepError = `Herramienta desconocida: "${call.name}"`
-          toolResult = {
-            output: { error: stepError },
-            summary: `Intento de llamada a herramienta desconocida: ${call.name}`,
-          }
-        } else if (!registry.getToolsForRole(ctx.userRole).includes(tool)) {
-          // El modelo solo ve las herramientas de su rol, pero puede pedir otra
-          // igual. Se rechaza aquí, no solo en la declaración.
-          stepError = `Herramienta no disponible para tu rol: "${call.name}"`
-          toolResult = {
-            output: { error: stepError },
-            summary: `Herramienta fuera de rol: ${call.name}`,
-          }
-        } else if (tool.kind === 'write') {
-          // Control de escrituras: no se ejecuta; queda como propuesta que el
-          // usuario confirma o cancela desde el chat.
-          try {
-            if (!ctx.userId) {
-              throw new Error('Se requiere una sesión de usuario para proponer un cambio.')
-            }
-            const args = tool.prepare ? await tool.prepare(call.args, ctx) : call.args
-            const summary = describeWriteAction(tool, call.name, args)
-            const pending = await createPendingAction(ctx.pool, {
-              runId: ctx.runId,
-              tenantId: ctx.tenantId,
-              userId: ctx.userId,
-              tool: call.name,
-              args,
-              summary,
-            })
-            pendingActions.push(pending)
-            toolResult = {
-              output: {
-                status: 'pendiente_confirmacion',
-                accion_id: pending.id,
-                resumen: summary,
-                mensaje: 'Aún no se ejecutó. Solo se ejecuta si el usuario la confirma.',
-              },
-              summary: `Propuesta pendiente de confirmación: ${summary}`,
-            }
-          } catch (err) {
-            stepError = errorMessage(err)
-            // A-21: las opciones también pasan por scrubPii (solo nombres, nunca RUT).
-            const opciones = sanitizeForAudit(asHttpError(err).payload?.opciones)
-            toolResult = {
-              output: { error: stepError, ...(opciones ? { opciones } : {}) },
-              summary: `No se pudo registrar la propuesta de ${call.name}: ${stepError}`,
-            }
-          }
-        } else {
-          try {
-            toolResult = await tool.execute(call.args, ctx)
-          } catch (err) {
-            stepError = errorMessage(err)
-            toolResult = {
-              output: { error: stepError },
-              summary: `Error ejecutando ${call.name}: ${stepError}`,
-            }
-          }
-        }
+        const executed = await executeToolCall(call, ctx, registry)
+        const toolResult = executed.result
+        const stepError = executed.error
+        if (executed.pending) pendingActions.push(executed.pending)
 
         const stepDuration = Date.now() - stepStart
         recordedSteps.push({

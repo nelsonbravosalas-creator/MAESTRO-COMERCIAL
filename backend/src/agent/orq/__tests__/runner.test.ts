@@ -174,4 +174,29 @@ describe('runSegment', () => {
     expect(row().status).toBe('cancelled')
     expect(leer).not.toHaveBeenCalled()
   })
+  it('sin tiempo para revisar guarda el borrador y revisa en el tramo siguiente', async () => {
+    orq.mockResolvedValueOnce(llama('escribir')).mockResolvedValueOnce(final('Queda pendiente.'))
+    orq.mockResolvedValue(final('{"ok":true,"observaciones":[]}'))
+    const { db, id, row } = await setup()
+    expect(await go(db, id, 150_000)).toBe('continua')
+    expect(orq.mock.calls.map(c => c[0])).toEqual(['executor', 'executor'])
+    expect(await go(db, id, 270_000)).toBe('terminada')
+    expect(orq.mock.calls.map(c => c[0])).toEqual(['executor', 'executor', 'reviewer', 'qa'])
+    expect(row().status).toBe('needs_input')
+    expect(row().result.reply).toBe('Queda pendiente.')
+  })
+
+  it('en modo básico los resultados van sin datos personales', async () => {
+    leer.mockResolvedValueOnce({
+      output: { nota: 'ana@x.cl', venta_neta: '912345678.00' },
+      summary: 'Leyó datos',
+    })
+    orq.mockRejectedValue(new GatewayDownError('caída'))
+    gemini.mockResolvedValueOnce(llama()).mockResolvedValue(final())
+    const { db, id } = await setup()
+    await go(db, id)
+    const enviado = JSON.stringify(gemini.mock.calls[1][0])
+    expect(enviado).not.toContain('ana@x.cl')
+    expect(enviado).toContain('912345678.00')
+  })
 })

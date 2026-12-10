@@ -69,7 +69,8 @@ function parsePlan(text: string): Plan | null {
 
 export async function planTask(
   ctx: AgentContext,
-  answers?: Record<string, string>
+  answers?: Record<string, string>,
+  timeoutMs?: number
 ): Promise<Plan & { model: string; tokensIn: number; tokensOut: number }> {
   const system = plannerPrompt(ctx, answers)
   let tokensIn = 0
@@ -78,6 +79,7 @@ export async function planTask(
     const turn = await callRole('planner', {
       system,
       contents: [{ role: 'user', parts: [{ text: ctx.instruction }] }],
+      timeoutMs,
       json: true,
     })
     tokensIn += turn.usage.tokensIn

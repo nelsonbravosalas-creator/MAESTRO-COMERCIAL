@@ -122,6 +122,15 @@ describe('estados', () => {
     ).rejects.toMatchObject({ status: 422 })
   })
 
+  it('la propuesta de factura muestra su número, no el identificador', async () => {
+    query.mockResolvedValue({ rows: [{ id: 'i1', number: 'F-123' }] })
+    const args = await cambiarEstadoFacturaTool.prepare!(
+      { invoice_id: 'i1', status: 'paid' },
+      ctx()
+    )
+    expect(cambiarEstadoFacturaTool.describe!(args)).toContain('F-123')
+  })
+
   it('aplica el estado con la misma función que la ruta', async () => {
     api.applyQuotationStatus.mockResolvedValue({ id: 'q1', status: 'Enviada' })
     const args = await cambiarEstadoCotizacionTool.prepare!({ status: 'Enviada' }, ctx())

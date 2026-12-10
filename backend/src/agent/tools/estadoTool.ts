@@ -65,7 +65,7 @@ export const cambiarEstadoFacturaTool: AgentTool = {
       [args.invoice_id]
     )
     if (!rows[0]) throw httpError('La factura no existe.', 404)
-    return { invoice_id: args.invoice_id, status: args.status, folio: rows[0].folio }
+    return { invoice_id: args.invoice_id, status: args.status, folio: rows[0].number }
   },
   execute: async (args, ctx): Promise<AgentToolResult> => {
     const row = await applyInvoiceStatus(ctx.pool, String(args.invoice_id), {

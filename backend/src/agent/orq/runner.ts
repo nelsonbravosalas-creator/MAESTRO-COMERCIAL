@@ -2,12 +2,13 @@ import { Pool } from 'pg'
 import { env } from '../../config/env'
 import { logger } from '../../utils/logger'
 import { callLlmWithTools, GeminiContent, GeminiPart, LlmToolTurn } from '../../services/llm'
-import { scrubPii } from '../../services/chatbotOps'
+import { scrubDeep, scrubPii } from '../../services/chatbotOps'
 import { buildAgentSystemPrompt, executeToolCall, recordStepAudit } from '../loop'
 import { defaultToolRegistry, ToolRegistry } from '../registry'
 import type { PendingActionRef } from '../pendingActions'
 import type { AgentContext } from '../types'
 import { callRole, GatewayDownError } from './gateway'
+import { CALL_TIMEOUT_MS } from './types'
 import { costUsd, monthSpendUsd, monthStatus } from './budget'
 import { AVISO_BASICO } from './mode'
 import type { RunContextData, RunRow } from './runStore'
@@ -18,7 +19,8 @@ import { planTask } from './planner'
 // Un tramo de una tarea en segundo plano. El estado se guarda en agent_runs
 // después de cada turno, así el tramo siguiente continúa sin repetir pasos.
 
-export const SEGMENT_BUDGET_MS = 240_000
+// La función de Vercel vive 300 s: queda margen para guardar.
+export const SEGMENT_BUDGET_MS = 270_000
 const GEMINI_TIMEOUT_MS = 25_000
 
 interface RunState {
@@ -29,11 +31,13 @@ interface RunState {
   pending?: PendingActionRef[]
   uiActions?: UiAction[]
   degraded?: boolean
+  /** Respuesta del ejecutor que aún falta revisar. */
+  draft?: { reply: string; modelContent: GeminiContent }
 }
 
 export async function claimSegment(pool: Pool, runId: string): Promise<RunRow | null> {
   const { rows } = await pool.query(
-    `UPDATE agent_runs SET status = 'running', lease_until = NOW() + INTERVAL '270 seconds'
+    `UPDATE agent_runs SET status = 'running', lease_until = NOW() + INTERVAL '310 seconds'
       WHERE id = $1 AND status IN ('queued', 'running')
         AND (lease_until IS NULL OR lease_until < NOW())
       RETURNING *`,
@@ -59,6 +63,19 @@ function firstMessage(row: RunRow, pasos?: string[]): string {
 
 // Gemini exige la firma de sus propias llamadas a herramientas: un historial
 // hecho por otro modelo se le entrega como texto, con lo ya ejecutado.
+// A-21: también en modo básico los resultados salen sin datos personales. Las
+// llamadas del modelo (y su firma) quedan tal cual.
+const sinDatosPersonales = (contents: GeminiContent[]): GeminiContent[] =>
+  contents.map(c => ({
+    role: c.role,
+    parts: c.parts.map(p => {
+      if (p.text && !p.thoughtSignature) return { ...p, text: scrubDeep(p.text) as string }
+      if (!p.functionResponse) return p
+      const response = scrubDeep(p.functionResponse.response) as Record<string, unknown>
+      return { functionResponse: { ...p.functionResponse, response } }
+    }),
+  }))
+
 function flattenForFallback(contents: GeminiContent[]): GeminiContent[] {
   const hechos: string[] = []
   for (const c of contents.slice(1)) {
@@ -100,7 +117,7 @@ export async function runSegment(
   const save = async () => {
     await pool.query(
       `UPDATE agent_runs SET state = $2::jsonb, cost_usd = cost_usd + $3,
-              lease_until = NOW() + INTERVAL '270 seconds', updated_at = NOW()
+              lease_until = NOW() + INTERVAL '310 seconds', updated_at = NOW()
         WHERE id = $1`,
       [runId, JSON.stringify(state), unsaved]
     )
@@ -144,6 +161,7 @@ export async function runSegment(
       [runId]
     )
     state.pending = []
+    state.uiActions = []
   }
 
   const cancelled = async () => {
@@ -191,9 +209,10 @@ export async function runSegment(
     const system = buildAgentSystemPrompt(ctx)
     const tools = registry.toFunctionDeclarations(ctx.userRole)
 
+    let calls = 0
     while (true) {
       if (await cancelled()) return 'terminada'
-      if (state.step! >= row.step_cap || cost >= Number(row.task_cap_usd)) {
+      if (!state.draft && (state.step! >= row.step_cap || cost >= Number(row.task_cap_usd))) {
         await save()
         await pool.query(
           `UPDATE agent_runs SET status = $2, result = $3::jsonb, cost_usd = cost_usd + $4,
@@ -208,10 +227,51 @@ export async function runSegment(
         )
         return 'terminada'
       }
-      if (Date.now() >= deadline) {
+      // Una llamada que no cabe en lo que queda pasa al tramo siguiente; la
+      // primera de cada tramo siempre corre, para avanzar.
+      const need = state.draft ? 2 * CALL_TIMEOUT_MS : CALL_TIMEOUT_MS
+      if (Date.now() >= deadline || (calls > 0 && Date.now() + need > deadline)) {
         await save()
         await pool.query('UPDATE agent_runs SET lease_until = NULL WHERE id = $1', [runId])
         return 'continua'
+      }
+
+      if (state.draft) {
+        const { reply, modelContent } = state.draft
+        if (!state.degraded && needsReview({ reply, pending: state.pending! })) {
+          const verdict = await reviewDraft({
+            instruction: row.instruction,
+            evidence: state.contents!.flatMap(c =>
+              c.parts.flatMap(p => (p.functionResponse ? [p.functionResponse] : []))
+            ),
+            reply,
+            pending: state.pending!.map(a => ({ tool: a.tool, summary: a.summary })),
+          })
+          calls += 2
+          cost += verdict.costUsd
+          unsaved += verdict.costUsd
+          aviso = verdict.aviso
+          if (!verdict.ok) {
+            await dropProposals()
+            delete state.draft
+            if (retries === 0) {
+              retries = 1
+              await pool.query(
+                'UPDATE agent_runs SET review_retries = review_retries + 1 WHERE id = $1',
+                [runId]
+              )
+              const correccion = `La revisión rechazó tu resultado. Corrígelo y vuelve a proponer:\n${verdict.observaciones.join('\n')}`
+              state.contents!.push(modelContent, { role: 'user', parts: [{ text: correccion }] })
+              await save()
+              continue
+            }
+            await finish('done', informeDeRechazo(verdict.observaciones))
+            return 'terminada'
+          }
+        }
+        delete state.draft
+        await finish(state.pending!.length ? 'needs_input' : 'done', reply)
+        return 'terminada'
       }
 
       if (!state.degraded && monthStatus(await monthSpendUsd(pool)) === 'agotado') {
@@ -221,7 +281,7 @@ export async function runSegment(
 
       let turn: LlmToolTurn & { model?: string }
       if (state.degraded) {
-        turn = await callLlmWithTools(state.contents!, {
+        turn = await callLlmWithTools(sinDatosPersonales(state.contents!), {
           model: env.AGENT_MODEL,
           systemInstruction: scrubPii(system),
           functionDeclarations: tools,
@@ -243,42 +303,12 @@ export async function runSegment(
       cost += turnCost
       unsaved += turnCost
 
+      calls++
+
       if (turn.functionCalls.length === 0) {
-        const draft = { reply: turn.text, pending: state.pending! }
-        if (!state.degraded && needsReview(draft)) {
-          const verdict = await reviewDraft({
-            instruction: row.instruction,
-            evidence: state.contents!.flatMap(c =>
-              c.parts.flatMap(p => (p.functionResponse ? [p.functionResponse] : []))
-            ),
-            reply: turn.text,
-            pending: state.pending!.map(a => ({ tool: a.tool, summary: a.summary })),
-          })
-          cost += verdict.costUsd
-          unsaved += verdict.costUsd
-          aviso = verdict.aviso
-          if (!verdict.ok) {
-            await dropProposals()
-            if (retries === 0) {
-              retries = 1
-              await pool.query(
-                'UPDATE agent_runs SET review_retries = review_retries + 1 WHERE id = $1',
-                [runId]
-              )
-              const correccion = `La revisión rechazó tu resultado. Corrígelo y vuelve a proponer:\n${verdict.observaciones.join('\n')}`
-              state.contents!.push(turn.modelContent, {
-                role: 'user',
-                parts: [{ text: correccion }],
-              })
-              await save()
-              continue
-            }
-            await finish('done', informeDeRechazo(verdict.observaciones))
-            return 'terminada'
-          }
-        }
-        await finish(state.pending!.length ? 'needs_input' : 'done', turn.text)
-        return 'terminada'
+        state.draft = { reply: turn.text, modelContent: turn.modelContent }
+        await save()
+        continue
       }
 
       const responses: GeminiPart[] = []

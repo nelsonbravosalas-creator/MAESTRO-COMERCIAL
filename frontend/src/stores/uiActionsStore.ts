@@ -15,6 +15,27 @@ export const pushUiActions = (actions?: UiAction[]) => {
   if (actions?.length) useUiActions.setState(s => ({ queue: [...s.queue, ...actions] }))
 }
 
+// Con cambios por confirmar, abrir o generar el PDF espera: si no, se vería el
+// documento sin lo pedido.
+let held: Array<{ ids: Set<string>; actions: UiAction[] }> = []
+
+export function receiveUiActions(actions?: UiAction[], pending?: Array<{ id: string }>) {
+  if (!actions?.length) return
+  if (!pending?.length) return pushUiActions(actions)
+  held.push({ ids: new Set(pending.map(a => a.id)), actions })
+}
+
+export function settleUiActions(actionId: string, confirmed: boolean) {
+  held = held.filter(group => {
+    if (!group.ids.has(actionId)) return true
+    if (!confirmed) return false
+    group.ids.delete(actionId)
+    if (group.ids.size) return true
+    pushUiActions(group.actions)
+    return false
+  })
+}
+
 export function shiftUiAction(): UiAction | undefined {
   const [next, ...queue] = useUiActions.getState().queue
   if (next) useUiActions.setState({ queue })

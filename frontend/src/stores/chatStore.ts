@@ -8,7 +8,7 @@ import {
   type RunView,
 } from '../api/api'
 import { resumeRun, setRunFinishedHandler, trackRun } from './runStore'
-import { pushUiActions } from './uiActionsStore'
+import { receiveUiActions, settleUiActions } from './uiActionsStore'
 import { useMaestro } from './maestro-store'
 import { useProjects } from './projects-store'
 
@@ -81,7 +81,7 @@ let nextMessageId = 0
 // un mensaje más, con sus acciones por confirmar.
 setRunFinishedHandler((run: RunView) => {
   if (run.status === 'cancelled') return
-  pushUiActions(run.ui_actions)
+  receiveUiActions(run.ui_actions, run.acciones_pendientes)
   const reply =
     run.reply ??
     (run.status === 'error' ? 'La tarea falló. Intente de nuevo.' : 'La tarea se detuvo.')
@@ -145,7 +145,7 @@ export async function sendChatMessage(instruction: string, quotationId?: string 
       useChatStore.setState({ agentMode: true })
     }
     if (data.run) trackRun(data.run)
-    pushUiActions(data.ui_actions)
+    receiveUiActions(data.ui_actions, data.acciones_pendientes)
     const cubicador = data.cubicador
     if (cubicador && hayTarjeta(cubicador.borrador_id)) {
       // F8: la tarjeta de ese borrador ya existe; se actualiza, no se duplica.
@@ -216,8 +216,13 @@ export async function resolveChatAction(actionId: string, decision: 'confirm' | 
     // F8: el estado nuevo del listado (p. ej. 'ingresado') va a la tarjeta existente.
     if (res.cubicador) actualizarTarjeta(res.cubicador)
     if (decision === 'confirm') {
-      void useMaestro.getState().refreshAfterAgent()
+      void useMaestro
+        .getState()
+        .refreshAfterAgent()
+        .then(() => settleUiActions(actionId, true))
       void useProjects.getState().loadProjects()
+    } else {
+      settleUiActions(actionId, false)
     }
     const data: ChatMessageResponse = {
       reply: res.reply,
@@ -230,6 +235,7 @@ export async function resolveChatAction(actionId: string, decision: 'confirm' | 
   } catch (error) {
     // 404, 409 o 410: la acción ya no se puede resolver (vencida, resuelta o ajena).
     setActionState(actionId, 'closed')
+    settleUiActions(actionId, false)
     const message = error instanceof ApiError ? error.message : 'No se pudo resolver la acción.'
     useChatStore.setState(s => ({
       messages: [...s.messages, { id: ++nextMessageId, role: 'error', text: message }],

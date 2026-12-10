@@ -1,3 +1,4 @@
+import { CALL_TIMEOUT_MS } from './types'
 import { env } from '../../config/env'
 import {
   fromOpenAiResponse,
@@ -8,7 +9,7 @@ import {
   LlmToolTurn,
   OmniRouteResponse,
 } from '../../services/llm'
-import { scrubPii } from '../../services/chatbotOps'
+import { scrubDeep, scrubPii } from '../../services/chatbotOps'
 
 // Pasarela de la orquestación: cada rol usa su modelo a través de OmniRoute.
 // A diferencia de callLlmWithTools, aquí no hay degradación silenciosa: si la
@@ -17,7 +18,7 @@ import { scrubPii } from '../../services/chatbotOps'
 export type Role = 'planner' | 'executor' | 'reviewer' | 'qa'
 
 /** Cloudflare corta una respuesta sin datos a los 100 s. */
-export const CALL_TIMEOUT_MS = 90_000
+export { CALL_TIMEOUT_MS }
 
 export class GatewayDownError extends Error {
   constructor(message: string) {
@@ -34,21 +35,8 @@ export const modelFor = (role: Role): string =>
     qa: env.ORQ_MODEL_QA,
   })[role]
 
-// A-21: solo se limpian los textos. Limpiar el JSON ya serializado podría
-// confundir un monto con un teléfono.
-function scrubDeep(value: unknown): unknown {
-  if (typeof value === 'string') return scrubPii(value)
-  if (Array.isArray(value)) return value.map(scrubDeep)
-  if (value && typeof value === 'object') {
-    return Object.fromEntries(
-      Object.entries(value as Record<string, unknown>).map(([k, v]) => [k, scrubDeep(v)])
-    )
-  }
-  return value
-}
-
 const scrubPart = (p: GeminiPart): GeminiPart => ({
-  ...(p.text ? { text: scrubPii(p.text) } : {}),
+  ...(p.text ? { text: scrubDeep(p.text) as string } : {}),
   ...(p.functionCall
     ? {
         functionCall: {

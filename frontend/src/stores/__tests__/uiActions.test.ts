@@ -14,7 +14,7 @@ vi.mock('../../api/api', () => ({
   ApiError: class extends Error {},
 }))
 
-import { useUiActions, openUiAction } from '../uiActionsStore'
+import { useUiActions, openUiAction, receiveUiActions, settleUiActions } from '../uiActionsStore'
 import { useMaestro } from '../maestro-store'
 import { useUiStore } from '../uiStore'
 
@@ -81,5 +81,42 @@ describe('actualizar tras una acción del asistente', () => {
     apiMock.getQuotation.mockResolvedValue(q('a', { version: 2 }))
     await useMaestro.getState().refreshAfterAgent()
     expect(useMaestro.getState().quotations.find(x => x.id === 'a')!.version).toBe(2)
+  })
+})
+
+describe('acciones de pantalla con cambios por confirmar', () => {
+  const pdf = { type: 'pdf', quotationId: 'a' } as const
+  const pend = (id: string) => ({ id, tool: 't', summary: 's', expires_at: '' })
+
+  it('esperan a que se confirmen todos los cambios', () => {
+    receiveUiActions([pdf], [pend('p1'), pend('p2')])
+    expect(useUiActions.getState().queue).toEqual([])
+    settleUiActions('p1', true)
+    expect(useUiActions.getState().queue).toEqual([])
+    settleUiActions('p2', true)
+    expect(useUiActions.getState().queue).toEqual([pdf])
+  })
+
+  it('se descartan si se cancela un cambio', () => {
+    receiveUiActions([pdf], [pend('p3')])
+    settleUiActions('p3', false)
+    expect(useUiActions.getState().queue).toEqual([])
+  })
+
+  it('sin cambios pendientes corren de inmediato', () => {
+    receiveUiActions([pdf])
+    expect(useUiActions.getState().queue).toEqual([pdf])
+  })
+})
+
+describe('refresco sin perder lo escrito durante la carga', () => {
+  it('conserva lo editado mientras llegaba la respuesta', async () => {
+    useMaestro.setState({ unsaved: true })
+    apiMock.getQuotations.mockImplementation(async () => {
+      useMaestro.setState({ quotations: [q('a', { ref: 'recién escrito' })] })
+      return [q('a', { version: 2, items: {} })]
+    })
+    await useMaestro.getState().refreshAfterAgent()
+    expect(useMaestro.getState().quotations.find(x => x.id === 'a')!.ref).toBe('recién escrito')
   })
 })

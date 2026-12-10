@@ -8,11 +8,14 @@ import type { AgentContext, AgentRunResult } from '../types'
 import type { RunView } from './types'
 
 /** Planifica la instrucción. Una consulta simple se contesta en la misma petición; solo vuelve su costo. */
+// El chat responde dentro de una sola invocación: cada llamada tiene menos margen.
+const REQUEST_CALL_MS = 45_000
+
 export async function startTask(
   pool: Pool,
   ctx: AgentContext
 ): Promise<{ run?: RunView; plannerCostUsd: number }> {
-  const plan = await planTask(ctx)
+  const plan = await planTask(ctx, undefined, REQUEST_CALL_MS)
   const { model, tokensIn, tokensOut, ...rest } = plan
   const plannerCostUsd = costUsd(model, tokensIn, tokensOut)
   if (rest.tipo === 'directa' || !ctx.userId) return { plannerCostUsd }
@@ -45,12 +48,10 @@ export async function checkDirect(
   let cost = plannerCostUsd
   const pending = result.acciones_pendientes ?? []
   if (needsReview({ reply: result.reply, pending })) {
-    const verdict = await reviewDraft({
-      instruction,
-      evidence: result.steps,
-      reply: result.reply,
-      pending,
-    })
+    const verdict = await reviewDraft(
+      { instruction, evidence: result.steps, reply: result.reply, pending },
+      REQUEST_CALL_MS
+    )
     cost += verdict.costUsd
     aviso = verdict.aviso
     if (!verdict.ok) {
@@ -63,6 +64,7 @@ export async function checkDirect(
         ...result,
         reply: informeDeRechazo(verdict.observaciones),
         acciones_pendientes: undefined,
+        ui_actions: undefined,
       }
     }
   }

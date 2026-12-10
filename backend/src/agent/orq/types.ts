@@ -35,3 +35,6 @@ export interface RunView {
   cost_usd: number
   updated_at: string
 }
+
+/** Tope de cada llamada a un modelo por la pasarela. */
+export const CALL_TIMEOUT_MS = 90_000

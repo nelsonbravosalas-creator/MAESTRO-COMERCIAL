@@ -6,7 +6,9 @@ import { env } from '../config/env'
 import { authMiddleware, AuthRequest } from '../middleware/auth'
 import { validate } from '../middleware/validate'
 import { runAgentLoop } from '../agent/loop'
-import { resolveMode } from '../agent/orq/mode'
+import { AVISO_BASICO, resolveMode, ModoChat } from '../agent/orq/mode'
+import { startTask } from '../agent/orq/start'
+import { GatewayDownError } from '../agent/orq/gateway'
 import { borradorActivo } from '../cubicador/borradores'
 import { resumirFicha } from '../cubicador/ejecutar'
 import { defaultToolRegistry } from '../agent/registry'
@@ -403,13 +405,13 @@ export const createChatbotRouter = (pool: Pool) => {
 
       // El usuario que elige «Clásico» (agent_mode false) no entra a la orquestación.
       const pedido = (req.body as { agent_mode?: boolean }).agent_mode
-      const modo = pedido === false ? { mode: 'actual' as const } : await resolveMode(pool)
+      let modo: ModoChat = pedido === false ? { mode: 'actual' } : await resolveMode(pool)
       const isAgentMode = modo.mode !== 'actual' || env.AGENT_MODE || Boolean(pedido)
       if (isAgentMode) {
         // Borrador del cubicador en curso: una falla degrada a "sin borrador", nunca bloquea el turno.
         const borrador = userId ? await borradorActivo(pool, userId).catch(() => null) : null
         try {
-          const agentResult = await runAgentLoop({
+          const ctx = {
             pool,
             userId,
             userRole: req.user?.role,
@@ -420,7 +422,26 @@ export const createChatbotRouter = (pool: Pool) => {
             runId: randomUUID(),
             model: env.AGENT_MODEL,
             cubicadorContexto: borrador ? resumirFicha(borrador) : undefined,
-          })
+          }
+
+          if (modo.mode === 'orq') {
+            try {
+              const run = await startTask(pool, ctx)
+              if (run) {
+                return res.status(202).json({
+                  reply: run.plan?.tipo === 'plan' ? run.plan.resumen : 'Tarea en curso.',
+                  run,
+                  modo: modo.mode,
+                  aviso: modo.aviso,
+                })
+              }
+            } catch (error) {
+              if (!(error instanceof GatewayDownError)) throw error
+              logger.warn('Orquestación no disponible; modo básico', { error: error.message })
+              modo = { mode: 'basico', aviso: AVISO_BASICO }
+            }
+          }
+          const agentResult = await runAgentLoop(ctx)
 
           const statusCode =
             agentResult.quotation && (agentResult.quotation as { id?: string })?.id && !quotationId

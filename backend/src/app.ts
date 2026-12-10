@@ -17,6 +17,7 @@ import { createAuthThrottle, ipAndEmailKey, ipKey } from './middleware/authThrot
 import { requestIdMiddleware, requestLoggingMiddleware } from './middleware/requestId'
 import { captureException } from './config/sentry'
 import { createAuthRouter } from './api/auth'
+import { createAgentRunsRouter } from './api/agentRuns'
 import { createAdminRouter } from './api/admin'
 import { createConfigRouter } from './api/config'
 import { createCatalogRouter } from './api/catalog'
@@ -185,6 +186,7 @@ app.use('/api/projects', createProjectsRouter(pool))
 app.use('/api/invoices', createInvoicesRouter(pool))
 app.use('/api/dashboard', createDashboardRouter(pool))
 // Antes de /api/chatbot: si no, el router del chatbot se tragaría esta ruta.
+app.use('/api/chatbot/runs', createAgentRunsRouter(pool))
 app.use('/api/chatbot/cubicador', createCubicadorRouter(pool))
 app.use('/api/chatbot', createChatbotRouter(pool))
 

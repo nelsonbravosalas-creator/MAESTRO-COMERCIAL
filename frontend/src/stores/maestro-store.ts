@@ -531,7 +531,7 @@ export const useMaestro = create<MaestroState>()(
               // Lo que se está editando y no se ha guardado nunca se pisa.
               if (s.unsaved && localQ && localQ.id === s.activeId) {
                 if (serverQ.version !== localQ.version) conflicto = true
-                return localQ
+                return { ...toPersistedQuotation(localQ), mtc_active_system: 0 }
               }
               // Si el servidor tiene una versión más nueva (guardada desde otro
               // dispositivo), los items/terms locales están obsoletos y no hay que

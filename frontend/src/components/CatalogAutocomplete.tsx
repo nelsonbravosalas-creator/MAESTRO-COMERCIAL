@@ -27,31 +27,34 @@ const fmtCLP = new Intl.NumberFormat('es-CL', {
 })
 
 const DIST_ITEM: CatalogItemUI = {
-  desc:   'Cálculo de Distancias',
+  desc: 'Cálculo de Distancias',
   unidad: 'km',
-  price:  990,
+  price: 990,
 }
 
 export function CatalogAutocomplete({ catId, value, onChange, onSelect, placeholder }: Props) {
   const { catalogs } = useMaestro()
-  const [open, setOpen]       = useState(false)
-  const [cursor, setCursor]   = useState(0)
+  const [open, setOpen] = useState(false)
+  const [cursor, setCursor] = useState(0)
   const [dropPos, setDropPos] = useState<DropPos | null>(null)
-  const wrapRef  = useRef<HTMLDivElement>(null)
+  const wrapRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
-  const listRef  = useRef<HTMLDivElement>(null)
+  const listRef = useRef<HTMLDivElement>(null)
 
   const suggestions = React.useMemo(() => {
-    const base = catId === 'log'
-      ? catalogs[catId].filter(i => i.desc !== 'Cálculo de Distancias')
-      : catalogs[catId]
+    const base =
+      catId === 'log'
+        ? catalogs[catId].filter(i => i.desc !== 'Cálculo de Distancias')
+        : catalogs[catId]
 
     if (!value.trim()) {
       const list = catId === 'log' ? [DIST_ITEM, ...base] : base
       return list.slice(0, 10)
     }
     const q = value.toLowerCase()
-    const filtered = base.filter(i => i.desc.toLowerCase().includes(q) || i.unidad.toLowerCase().includes(q))
+    const filtered = base.filter(
+      i => i.desc.toLowerCase().includes(q) || i.unidad.toLowerCase().includes(q)
+    )
     if (catId === 'log' && 'cálculo de distancias'.includes(q)) {
       return [DIST_ITEM, ...filtered].slice(0, 10)
     }
@@ -59,7 +62,7 @@ export function CatalogAutocomplete({ catId, value, onChange, onSelect, placehol
   }, [catalogs, catId, value])
 
   const totalInCatalog = catId === 'log' ? catalogs[catId].length + 1 : catalogs[catId].length
-  const showDropdown   = open && suggestions.length > 0
+  const showDropdown = open && suggestions.length > 0
 
   /* ── Calcular posición adaptativa (flip hacia arriba si no hay espacio) ── */
   const updateDropPos = useCallback(() => {
@@ -88,7 +91,10 @@ export function CatalogAutocomplete({ catId, value, onChange, onSelect, placehol
   }, [])
 
   useLayoutEffect(() => {
-    if (!showDropdown) { setDropPos(null); return }
+    if (!showDropdown) {
+      setDropPos(null)
+      return
+    }
     updateDropPos()
     window.addEventListener('resize', updateDropPos, { passive: true })
     window.addEventListener('scroll', updateDropPos, { passive: true, capture: true })
@@ -119,15 +125,21 @@ export function CatalogAutocomplete({ catId, value, onChange, onSelect, placehol
     return () => document.removeEventListener('mousedown', handler)
   }, [])
 
-  const handleSelect = useCallback((item: CatalogItemUI) => {
-    onSelect(item)
-    setOpen(false)
-    inputRef.current?.blur()
-  }, [onSelect])
+  const handleSelect = useCallback(
+    (item: CatalogItemUI) => {
+      onSelect(item)
+      setOpen(false)
+      inputRef.current?.blur()
+    },
+    [onSelect]
+  )
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (!open) {
-      if (e.key === 'ArrowDown') { setOpen(true); setCursor(0) }
+      if (e.key === 'ArrowDown') {
+        setOpen(true)
+        setCursor(0)
+      }
       return
     }
     switch (e.key) {
@@ -162,22 +174,26 @@ export function CatalogAutocomplete({ catId, value, onChange, onSelect, placehol
 
   const isMobile = typeof window !== 'undefined' && window.innerWidth <= 640
 
-  const dropStyle = (!isMobile && dropPos)
-    ? ({
-        '--drop-top':        dropPos.openAbove ? 'auto'                                  : `${dropPos.top}px`,
-        '--drop-bottom':     dropPos.openAbove ? `${window.innerHeight - dropPos.top}px` : 'auto',
-        '--drop-left':       `${dropPos.left}px`,
-        '--drop-width':      `${dropPos.width}px`,
-        '--drop-max-height': `${dropPos.maxHeight}px`,
-      } as React.CSSProperties)
-    : undefined
+  const dropStyle =
+    !isMobile && dropPos
+      ? ({
+          '--drop-top': dropPos.openAbove ? 'auto' : `${dropPos.top}px`,
+          '--drop-bottom': dropPos.openAbove ? `${window.innerHeight - dropPos.top}px` : 'auto',
+          '--drop-left': `${dropPos.left}px`,
+          '--drop-width': `${dropPos.width}px`,
+          '--drop-max-height': `${dropPos.maxHeight}px`,
+        } as React.CSSProperties)
+      : undefined
 
   const dropdownEl = showDropdown
     ? ReactDOM.createPortal(
         <>
           <div
             className="cat-ac-backdrop"
-            onMouseDown={e => { e.preventDefault(); setOpen(false) }}
+            onMouseDown={e => {
+              e.preventDefault()
+              setOpen(false)
+            }}
           />
 
           <div
@@ -191,7 +207,8 @@ export function CatalogAutocomplete({ catId, value, onChange, onSelect, placehol
                 {value.trim() ? 'Resultados' : 'Catálogo'}
               </span>
               <span className="cat-ac-header-count">
-                {suggestions.length}{value.trim() ? ` / ${totalInCatalog}` : ''}
+                {suggestions.length}
+                {value.trim() ? ` / ${totalInCatalog}` : ''}
               </span>
             </div>
 
@@ -202,7 +219,10 @@ export function CatalogAutocomplete({ catId, value, onChange, onSelect, placehol
                   role="option"
                   aria-selected={i === cursor ? 'true' : 'false'}
                   className={`cat-ac-item${i === cursor ? ' cat-ac-item-focused' : ''}`}
-                  onMouseDown={e => { e.preventDefault(); handleSelect(item) }}
+                  onMouseDown={e => {
+                    e.preventDefault()
+                    handleSelect(item)
+                  }}
                   onMouseEnter={() => setCursor(i)}
                 >
                   <span className="cat-ac-idx">{i + 1}</span>
@@ -216,9 +236,15 @@ export function CatalogAutocomplete({ catId, value, onChange, onSelect, placehol
             </div>
 
             <div className="cat-ac-hint">
-              <span><kbd>↑↓</kbd> navegar</span>
-              <span><kbd>↵</kbd> seleccionar</span>
-              <span><kbd>Esc</kbd> cerrar</span>
+              <span>
+                <kbd>↑↓</kbd> navegar
+              </span>
+              <span>
+                <kbd>↵</kbd> seleccionar
+              </span>
+              <span>
+                <kbd>Esc</kbd> cerrar
+              </span>
             </div>
           </div>
         </>,
@@ -233,7 +259,11 @@ export function CatalogAutocomplete({ catId, value, onChange, onSelect, placehol
         className="cost-item-input cat-ac-input"
         value={value}
         placeholder={placeholder ?? 'Descripción o buscar en catálogo…'}
-        onChange={e => { onChange(e.target.value); setOpen(true); setCursor(0) }}
+        onChange={e => {
+          onChange(e.target.value)
+          setOpen(true)
+          setCursor(0)
+        }}
         onFocus={() => setOpen(true)}
         onKeyDown={handleKeyDown}
         aria-label="Descripción"

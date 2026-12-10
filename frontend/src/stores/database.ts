@@ -1,5 +1,16 @@
 import Dexie, { Table } from 'dexie'
-import { User, Client, Quotation, QuotationLineItem, Project, ExecutionCost, Invoice, InvoiceItem, AuditLog, SyncEvent } from '../types'
+import {
+  User,
+  Client,
+  Quotation,
+  QuotationLineItem,
+  Project,
+  ExecutionCost,
+  Invoice,
+  InvoiceItem,
+  AuditLog,
+  SyncEvent,
+} from '../types'
 
 export class BravoCRMDatabase extends Dexie {
   users!: Table<User>

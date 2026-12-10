@@ -5,7 +5,9 @@ import {
   type ChatMessageResponse,
   type ChatRecentTurn,
   type EstadoCubicador,
+  type RunView,
 } from '../api/api'
+import { resumeRun, setRunFinishedHandler, trackRun } from './runStore'
 
 // Historial de la conversación con el asistente: estado de sesión (como
 // uiStore.ts), no de negocio — no se persiste. Lo que el bot efectivamente
@@ -42,16 +44,20 @@ interface ChatState {
   isSending: boolean
   messages: ChatMessage[]
   agentMode: boolean
+  /** El usuario eligió el modo a mano; si no, manda el servidor. */
+  agentModeChosen: boolean
   actionStates: Record<string, PendingActionState>
 }
 
 export const useChatStore = create<ChatState>()(() => {
   let initialAgentMode = false
+  let chosen = false
   try {
     const saved =
       typeof localStorage !== 'undefined' ? localStorage.getItem('chat_agent_mode') : null
     if (saved !== null) {
       initialAgentMode = saved === 'true'
+      chosen = true
     }
   } catch {
     // ignorar entornos sin localStorage
@@ -61,11 +67,32 @@ export const useChatStore = create<ChatState>()(() => {
     isSending: false,
     messages: [],
     agentMode: initialAgentMode,
+    agentModeChosen: chosen,
     actionStates: {},
   }
 })
 
 let nextMessageId = 0
+
+// Al terminar una tarea en segundo plano su resultado entra al historial como
+// un mensaje más, con sus acciones por confirmar.
+setRunFinishedHandler((run: RunView) => {
+  if (run.status === 'cancelled') return
+  const reply =
+    run.reply ??
+    (run.status === 'error' ? 'La tarea falló. Intente de nuevo.' : 'La tarea se detuvo.')
+  const data: ChatMessageResponse = {
+    reply,
+    pasos: run.pasos,
+    acciones_pendientes: run.acciones_pendientes,
+    aviso: run.aviso,
+    ui_actions: run.ui_actions,
+  }
+  useChatStore.setState(s => ({
+    messages: [...s.messages, { id: ++nextMessageId, role: 'bot', text: reply, data }],
+  }))
+})
+resumeRun()
 
 export function toggleChat(force?: boolean) {
   useChatStore.setState(s => ({ isOpen: force ?? !s.isOpen }))
@@ -81,7 +108,7 @@ export function toggleAgentMode(force?: boolean) {
     } catch {
       // ignorar
     }
-    return { agentMode: next }
+    return { agentMode: next, agentModeChosen: true }
   })
 }
 
@@ -101,7 +128,7 @@ export async function sendChatMessage(instruction: string, quotationId?: string 
     .slice(-RECENT_TURNS_LIMIT)
     .map(m => ({ role: m.role, text: m.text.slice(0, RECENT_TURN_TEXT_LIMIT) }))
 
-  const currentAgentMode = state.agentMode
+  const currentAgentMode = state.agentModeChosen ? state.agentMode : undefined
 
   useChatStore.setState(s => ({
     isSending: true,
@@ -110,6 +137,10 @@ export async function sendChatMessage(instruction: string, quotationId?: string 
 
   try {
     const data = await api.sendChatMessage(text, quotationId, recentTurns, currentAgentMode)
+    if (data.modo && !useChatStore.getState().agentModeChosen) {
+      useChatStore.setState({ agentMode: true })
+    }
+    if (data.run) trackRun(data.run)
     const cubicador = data.cubicador
     if (cubicador && hayTarjeta(cubicador.borrador_id)) {
       // F8: la tarjeta de ese borrador ya existe; se actualiza, no se duplica.

@@ -154,7 +154,7 @@ describe('consultas y proyectos', () => {
       expect(texto).not.toContain('ana@x.cl')
       expect(texto).not.toContain('76.123.456-7')
       expect(r.output.omitidas).toBe(24)
-      expect(query.mock.calls.at(-1)![0]).toContain('LIMIT 20')
+      expect(query.mock.calls[query.mock.calls.length - 1][0]).toContain('LIMIT 20')
     }
   })
 

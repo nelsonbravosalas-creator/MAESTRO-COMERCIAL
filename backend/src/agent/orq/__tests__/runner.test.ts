@@ -38,7 +38,10 @@ const final = (text = 'Listo.') => ({
   model: 'anthropic/claude-haiku-5-5',
 })
 
-const leer = vi.fn(async () => ({ output: { ok: true }, summary: 'Leyó datos' }))
+const leer = vi.fn(async (): Promise<{ output: Record<string, unknown>; summary: string }> => ({
+  output: { ok: true },
+  summary: 'Leyó datos',
+}))
 
 function registry() {
   const r = new ToolRegistry()

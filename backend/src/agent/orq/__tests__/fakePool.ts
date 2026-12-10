@@ -1,3 +1,5 @@
+// Base de datos falsa de las pruebas: filas sin tipar.
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { Pool } from 'pg'
 
 // Base de datos falsa para las tareas: entiende solo las consultas que hacen

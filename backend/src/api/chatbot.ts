@@ -7,7 +7,7 @@ import { authMiddleware, AuthRequest } from '../middleware/auth'
 import { validate } from '../middleware/validate'
 import { runAgentLoop } from '../agent/loop'
 import { AVISO_BASICO, resolveMode, ModoChat } from '../agent/orq/mode'
-import { startTask } from '../agent/orq/start'
+import { checkDirect, startTask } from '../agent/orq/start'
 import { GatewayDownError } from '../agent/orq/gateway'
 import { borradorActivo } from '../cubicador/borradores'
 import { resumirFicha } from '../cubicador/ejecutar'
@@ -424,9 +424,12 @@ export const createChatbotRouter = (pool: Pool) => {
             cubicadorContexto: borrador ? resumirFicha(borrador) : undefined,
           }
 
+          let plannerCostUsd: number | undefined
           if (modo.mode === 'orq') {
             try {
-              const run = await startTask(pool, ctx)
+              const started = await startTask(pool, ctx)
+              const { run } = started
+              plannerCostUsd = started.plannerCostUsd
               if (run) {
                 return res.status(202).json({
                   reply: run.plan?.tipo === 'plan' ? run.plan.resumen : 'Tarea en curso.',
@@ -441,7 +444,12 @@ export const createChatbotRouter = (pool: Pool) => {
               modo = { mode: 'basico', aviso: AVISO_BASICO }
             }
           }
-          const agentResult = await runAgentLoop(ctx)
+          let agentResult = await runAgentLoop(ctx)
+          if (plannerCostUsd !== undefined) {
+            const checked = await checkDirect(pool, instruction, agentResult, plannerCostUsd)
+            agentResult = checked.result
+            if (checked.aviso) modo = { ...modo, aviso: checked.aviso }
+          }
 
           const statusCode =
             agentResult.quotation && (agentResult.quotation as { id?: string })?.id && !quotationId

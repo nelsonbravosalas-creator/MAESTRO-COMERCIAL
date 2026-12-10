@@ -3,20 +3,25 @@ import { planTask } from './planner'
 import { createRun } from './runStore'
 import { costUsd } from './budget'
 import { kickRun } from './chain'
-import type { AgentContext } from '../types'
+import { informeDeRechazo, needsReview, reviewDraft } from './review'
+import type { AgentContext, AgentRunResult } from '../types'
 import type { RunView } from './types'
 
-/** Planifica la instrucción. `null` = consulta simple, se contesta en la misma petición. */
-export async function startTask(pool: Pool, ctx: AgentContext): Promise<RunView | null> {
+/** Planifica la instrucción. Una consulta simple se contesta en la misma petición; solo vuelve su costo. */
+export async function startTask(
+  pool: Pool,
+  ctx: AgentContext
+): Promise<{ run?: RunView; plannerCostUsd: number }> {
   const plan = await planTask(ctx)
-  if (plan.tipo === 'directa' || !ctx.userId) return null
   const { model, tokensIn, tokensOut, ...rest } = plan
+  const plannerCostUsd = costUsd(model, tokensIn, tokensOut)
+  if (rest.tipo === 'directa' || !ctx.userId) return { plannerCostUsd }
   const run = await createRun(pool, {
     userId: ctx.userId,
     instruction: ctx.instruction,
     model,
     plan: rest,
-    costUsd: costUsd(model, tokensIn, tokensOut),
+    costUsd: plannerCostUsd,
     context: {
       quotationId: ctx.quotationId,
       recentTurns: ctx.recentTurns,
@@ -25,5 +30,45 @@ export async function startTask(pool: Pool, ctx: AgentContext): Promise<RunView 
     },
   })
   if (run.status === 'queued') kickRun(pool, run.id)
-  return run
+  return { run, plannerCostUsd }
+}
+
+/** Revisa una respuesta directa y anota el costo en su registro. */
+export async function checkDirect(
+  pool: Pool,
+  instruction: string,
+  result: AgentRunResult,
+  plannerCostUsd: number
+): Promise<{ result: AgentRunResult; aviso?: string }> {
+  let checked = result
+  let aviso: string | undefined
+  let cost = plannerCostUsd
+  const pending = result.acciones_pendientes ?? []
+  if (needsReview({ reply: result.reply, pending })) {
+    const verdict = await reviewDraft({
+      instruction,
+      evidence: result.steps,
+      reply: result.reply,
+      pending,
+    })
+    cost += verdict.costUsd
+    aviso = verdict.aviso
+    if (!verdict.ok) {
+      await pool.query(
+        `UPDATE agent_pending_actions SET status = 'cancelled', resolved_at = NOW()
+          WHERE run_id = $1 AND status = 'pending' RETURNING id`,
+        [result.runId]
+      )
+      checked = {
+        ...result,
+        reply: informeDeRechazo(verdict.observaciones),
+        acciones_pendientes: undefined,
+      }
+    }
+  }
+  await pool.query('UPDATE agent_runs SET cost_usd = cost_usd + $2 WHERE id = $1', [
+    result.runId,
+    cost,
+  ])
+  return { result: checked, aviso }
 }

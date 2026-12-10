@@ -37,7 +37,9 @@ const plan = (n: number) =>
   })
 
 describe('planTask', () => {
-  beforeEach(() => mocked.mockReset())
+  beforeEach(() => {
+    mocked.mockReset()
+  })
 
   it('devuelve directa para una consulta simple', async () => {
     mocked.mockResolvedValue(turn('{"tipo":"directa"}'))

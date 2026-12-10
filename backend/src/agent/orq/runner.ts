@@ -12,6 +12,7 @@ import { costUsd, monthSpendUsd, monthStatus } from './budget'
 import { AVISO_BASICO } from './mode'
 import type { RunContextData, RunRow } from './runStore'
 import type { RunStatus, UiAction } from './types'
+import { informeDeRechazo, needsReview, reviewDraft } from './review'
 
 // Un tramo de una tarea en segundo plano. El estado se guarda en agent_runs
 // después de cada turno, así el tramo siguiente continúa sin repetir pasos.
@@ -92,6 +93,8 @@ export async function runSegment(
   state.uiActions ??= []
   let cost = Number(row.cost_usd) || 0
   let unsaved = 0
+  let retries = row.review_retries ?? 0
+  let aviso: string | undefined
 
   const save = async () => {
     await pool.query(
@@ -124,13 +127,22 @@ export async function runSegment(
         status,
         JSON.stringify({
           reply,
-          aviso: state.degraded ? AVISO_BASICO : undefined,
+          aviso: state.degraded ? AVISO_BASICO : aviso,
           acciones_pendientes: state.pending!.length ? state.pending : undefined,
           ui_actions: state.uiActions!.length ? state.uiActions : undefined,
         }),
         0,
       ]
     )
+  }
+
+  const dropProposals = async () => {
+    await pool.query(
+      `UPDATE agent_pending_actions SET status = 'cancelled', resolved_at = NOW()
+        WHERE run_id = $1 AND status = 'pending' RETURNING id`,
+      [runId]
+    )
+    state.pending = []
   }
 
   const cancelled = async () => {
@@ -208,6 +220,39 @@ export async function runSegment(
       unsaved += turnCost
 
       if (turn.functionCalls.length === 0) {
+        const draft = { reply: turn.text, pending: state.pending! }
+        if (!state.degraded && needsReview(draft)) {
+          const verdict = await reviewDraft({
+            instruction: row.instruction,
+            evidence: state.contents!.flatMap(c =>
+              c.parts.flatMap(p => (p.functionResponse ? [p.functionResponse] : []))
+            ),
+            reply: turn.text,
+            pending: state.pending!.map(a => ({ tool: a.tool, summary: a.summary })),
+          })
+          cost += verdict.costUsd
+          unsaved += verdict.costUsd
+          aviso = verdict.aviso
+          if (!verdict.ok) {
+            await dropProposals()
+            if (retries === 0) {
+              retries = 1
+              await pool.query(
+                'UPDATE agent_runs SET review_retries = review_retries + 1 WHERE id = $1',
+                [runId]
+              )
+              const correccion = `La revisión rechazó tu resultado. Corrígelo y vuelve a proponer:\n${verdict.observaciones.join('\n')}`
+              state.contents!.push(turn.modelContent, {
+                role: 'user',
+                parts: [{ text: correccion }],
+              })
+              await save()
+              continue
+            }
+            await finish('done', informeDeRechazo(verdict.observaciones))
+            return 'terminada'
+          }
+        }
         await finish(state.pending!.length ? 'needs_input' : 'done', turn.text)
         return 'terminada'
       }

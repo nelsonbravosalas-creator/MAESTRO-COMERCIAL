@@ -262,6 +262,7 @@ export async function runAgentLoop(
   const accumulatedNotes: ChatbotProactiveNote[] = []
   let lastMutatedQuotation: unknown = undefined
   let lastMutatedRule: unknown = undefined
+  const uiActions: NonNullable<AgentRunResult['ui_actions']> = []
   let lastPriceData: AgentToolResult['priceData'] = undefined
   let lastCubicador: AgentToolResult['cubicador'] = undefined
   const pendingActions: PendingActionRef[] = []
@@ -319,6 +320,7 @@ export async function runAgentLoop(
 
         if (toolResult.mutatedQuotation) lastMutatedQuotation = toolResult.mutatedQuotation
         if (toolResult.mutatedRule) lastMutatedRule = toolResult.mutatedRule
+        if (toolResult.uiAction) uiActions.push(toolResult.uiAction)
         if (toolResult.notas) accumulatedNotes.push(...toolResult.notas)
         if (toolResult.priceData) lastPriceData = toolResult.priceData
         if (toolResult.cubicador) lastCubicador = toolResult.cubicador
@@ -401,5 +403,6 @@ export async function runAgentLoop(
     muestras: lastPriceData?.muestras,
     advertencia: lastPriceData?.advertencia,
     cubicador: lastCubicador,
+    ui_actions: uiActions.length ? uiActions : undefined,
   }
 }

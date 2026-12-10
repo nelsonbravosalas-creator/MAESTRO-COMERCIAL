@@ -805,6 +805,141 @@ export const applyQuotationUpdate = async (
   }
 }
 
+/** Cambia el estado; al adjudicar un proyecto crea su obra. `null` = no existe. */
+export const applyQuotationStatus = async (
+  pool: Pool,
+  quotationId: string,
+  { status, oper_state }: { status?: string; oper_state?: string | null }
+) => {
+  const newStatus = normalizeStatus(status)
+
+  const result = await pool.query(
+    `UPDATE quotations
+        SET status     = $1,
+            oper_state = COALESCE($2, oper_state),
+            updated_at = NOW()
+      WHERE id = $3
+        AND deleted_at IS NULL
+      RETURNING id, status, oper_state, loss_reason, loss_competitor, loss_notes`,
+    [newStatus, normalizeOperState(oper_state), quotationId]
+  )
+
+  if (result.rows.length === 0) return null
+
+  // Auto-create project when status becomes 'Adjudicada' — no aplica a
+  // contratos de mantención (kind='maintenance'): son visitas
+  // recurrentes, no una obra puntual con fin.
+  if (newStatus === 'Adjudicada') {
+    try {
+      const qRow = await pool.query(
+        `SELECT q.client_id, q.correlative, q.kind, c.name AS client_name FROM quotations q LEFT JOIN clients c ON c.id = q.client_id WHERE q.id = $1`,
+        [quotationId]
+      )
+      if (qRow.rows[0] && qRow.rows[0].kind !== 'maintenance') {
+        const { client_id, correlative, client_name } = qRow.rows[0]
+        // Check if a project for this quotation already exists
+        const existing = await pool.query(
+          `SELECT id FROM projects WHERE quotation_id = $1 AND deleted_at IS NULL LIMIT 1`,
+          [quotationId]
+        )
+        if (existing.rows.length === 0) {
+          const totals = await totalsFor(pool, quotationId)
+          await pool.query(
+            `INSERT INTO projects (quotation_id, client_id, name, status, budget, progress_pct, created_by)
+             VALUES ($1, $2, $3, 'planning', $4, 0, $5)`,
+            [
+              quotationId,
+              client_id,
+              `Proyecto ${correlative} — ${client_name ?? ''}`,
+              Number(totals.venta_neta) || 0,
+              null,
+            ]
+          )
+        }
+      }
+    } catch (autoErr) {
+      logger.error('Auto-create project on Adjudicada error', autoErr)
+      // Non-fatal: don't break the status update response
+    }
+  }
+
+  return result.rows[0]
+}
+
+/** Copia una cotización; con correlativo -V{n} continúa su serie de versiones. */
+export const applyQuotationDuplicate = async (
+  pool: Pool,
+  quotationId: string,
+  body: { correlative: string; version_reason?: string | null },
+  userId: string | null
+) => {
+  // Una copia normal no lleva motivo; una nueva versión (-V{n}) sí.
+  const isNewVersion = /-V\d+$/i.test(body.correlative)
+  if (isNewVersion && !body.version_reason) {
+    const error = 'version_reason es obligatorio para crear una nueva versión'
+    throw httpError(error, 400, { error })
+  }
+
+  const source = await fullQuotation(pool, quotationId)
+  if (!source) throw httpError('Quotation not found', 404, { error: 'Quotation not found' })
+
+  const db = await pool.connect()
+  try {
+    await db.query('BEGIN')
+    const inserted = await db.query(
+      `INSERT INTO quotations
+      (correlative, client_id, contact_id, enduser, ref, date, valid_until,
+       status, oper_state, uf_value, iva_pct, notes, version, created_by,
+       kind, equipment_count, equipment_description, frequency, visits_per_year,
+       contract_start_date, show_uf_equivalent, show_usd_equivalent, usd_value,
+       version_reason, parent_version_id, mtc_config)
+     VALUES ($1, $2, $3, $4, $5, CURRENT_DATE, $6, $7, $8, $9, $10, $11, $12, $13,
+             $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25::jsonb)
+     RETURNING *`,
+      [
+        body.correlative,
+        source.client_id,
+        source.contact_id,
+        source.enduser,
+        source.ref,
+        // Copia normal: vigencia y estado de ejecución vuelven al default.
+        // Nueva versión (V+): conserva los datos del original.
+        isNewVersion ? source.valid_until : null,
+        'Borrador',
+        isNewVersion ? source.oper_state : null,
+        source.uf_value,
+        source.iva_pct,
+        source.notes,
+        // Copia normal = cotización independiente (versión 1); V+ continúa la serie.
+        isNewVersion ? Number(source.version || 1) + 1 : 1,
+        userId,
+        source.kind,
+        source.equipment_count,
+        source.equipment_description,
+        source.frequency,
+        source.visits_per_year,
+        source.contract_start_date,
+        source.show_uf_equivalent,
+        source.show_usd_equivalent,
+        source.usd_value,
+        body.version_reason ?? null,
+        isNewVersion ? quotationId : null,
+        source.mtc_config ? JSON.stringify(source.mtc_config) : null,
+      ]
+    )
+
+    await replaceChildren(db, inserted.rows[0].id, source)
+    await db.query('COMMIT')
+
+    return await fullQuotation(pool, inserted.rows[0].id)
+  } catch (error) {
+    await db.query('ROLLBACK')
+    throw error
+  } finally {
+    db.release()
+  }
+}
+
 export const createQuotationsRouter = (pool: Pool) => {
   const router = Router()
   router.use(authMiddleware)
@@ -977,60 +1112,9 @@ export const createQuotationsRouter = (pool: Pool) => {
   const updateStatus = async (req: AuthRequest, res: any) => {
     const quotationId = paramString(req.params.id)
     try {
-      const { status, oper_state } = req.body
-      const newStatus = normalizeStatus(status)
-
-      const result = await pool.query(
-        `UPDATE quotations
-            SET status     = $1,
-                oper_state = COALESCE($2, oper_state),
-                updated_at = NOW()
-          WHERE id = $3
-            AND deleted_at IS NULL
-          RETURNING id, status, oper_state, loss_reason, loss_competitor, loss_notes`,
-        [newStatus, normalizeOperState(oper_state), quotationId]
-      )
-
-      if (result.rows.length === 0) return res.status(404).json({ error: 'Quotation not found' })
-
-      // Auto-create project when status becomes 'Adjudicada' — no aplica a
-      // contratos de mantención (kind='maintenance'): son visitas
-      // recurrentes, no una obra puntual con fin.
-      if (newStatus === 'Adjudicada') {
-        try {
-          const qRow = await pool.query(
-            `SELECT q.client_id, q.correlative, q.kind, c.name AS client_name FROM quotations q LEFT JOIN clients c ON c.id = q.client_id WHERE q.id = $1`,
-            [quotationId]
-          )
-          if (qRow.rows[0] && qRow.rows[0].kind !== 'maintenance') {
-            const { client_id, correlative, client_name } = qRow.rows[0]
-            // Check if a project for this quotation already exists
-            const existing = await pool.query(
-              `SELECT id FROM projects WHERE quotation_id = $1 AND deleted_at IS NULL LIMIT 1`,
-              [quotationId]
-            )
-            if (existing.rows.length === 0) {
-              const totals = await totalsFor(pool, quotationId)
-              await pool.query(
-                `INSERT INTO projects (quotation_id, client_id, name, status, budget, progress_pct, created_by)
-                 VALUES ($1, $2, $3, 'planning', $4, 0, $5)`,
-                [
-                  quotationId,
-                  client_id,
-                  `Proyecto ${correlative} — ${client_name ?? ''}`,
-                  Number(totals.venta_neta) || 0,
-                  null,
-                ]
-              )
-            }
-          }
-        } catch (autoErr) {
-          logger.error('Auto-create project on Adjudicada error', autoErr)
-          // Non-fatal: don't break the status update response
-        }
-      }
-
-      return res.json(result.rows[0])
+      const row = await applyQuotationStatus(pool, quotationId, req.body)
+      if (!row) return res.status(404).json({ error: 'Quotation not found' })
+      return res.json(row)
     } catch (error) {
       logger.error('Update quotation status error', { error: errorMessage(error), quotationId })
       return res.status(500).json({ error: 'Failed to update quotation status' })
@@ -1396,74 +1480,22 @@ export const createQuotationsRouter = (pool: Pool) => {
     '/:id/duplicate',
     validate({ params: uuidParams('id'), body: quotationDuplicateSchema }),
     async (req: AuthRequest, res) => {
-      const db = await pool.connect()
       const quotationId = paramString(req.params.id)
       try {
-        // Una copia normal no lleva motivo; una nueva versión (-V{n}) sí.
-        const isNewVersion = /-V\d+$/i.test(req.body.correlative)
-        if (isNewVersion && !req.body.version_reason)
-          return res
-            .status(400)
-            .json({ error: 'version_reason es obligatorio para crear una nueva versión' })
-
-        const source = await fullQuotation(pool, quotationId)
-        if (!source) return res.status(404).json({ error: 'Quotation not found' })
-
-        await db.query('BEGIN')
-        const inserted = await db.query(
-          `INSERT INTO quotations
-          (correlative, client_id, contact_id, enduser, ref, date, valid_until,
-           status, oper_state, uf_value, iva_pct, notes, version, created_by,
-           kind, equipment_count, equipment_description, frequency, visits_per_year,
-           contract_start_date, show_uf_equivalent, show_usd_equivalent, usd_value,
-           version_reason, parent_version_id, mtc_config)
-         VALUES ($1, $2, $3, $4, $5, CURRENT_DATE, $6, $7, $8, $9, $10, $11, $12, $13,
-                 $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25::jsonb)
-         RETURNING *`,
-          [
-            req.body.correlative,
-            source.client_id,
-            source.contact_id,
-            source.enduser,
-            source.ref,
-            // Copia normal: vigencia y estado de ejecución vuelven al default.
-            // Nueva versión (V+): conserva los datos del original.
-            isNewVersion ? source.valid_until : null,
-            'Borrador',
-            isNewVersion ? source.oper_state : null,
-            source.uf_value,
-            source.iva_pct,
-            source.notes,
-            // Copia normal = cotización independiente (versión 1); V+ continúa la serie.
-            isNewVersion ? Number(source.version || 1) + 1 : 1,
-            req.user?.id ?? null,
-            source.kind,
-            source.equipment_count,
-            source.equipment_description,
-            source.frequency,
-            source.visits_per_year,
-            source.contract_start_date,
-            source.show_uf_equivalent,
-            source.show_usd_equivalent,
-            source.usd_value,
-            req.body.version_reason ?? null,
-            isNewVersion ? quotationId : null,
-            source.mtc_config ? JSON.stringify(source.mtc_config) : null,
-          ]
+        const copy = await applyQuotationDuplicate(
+          pool,
+          quotationId,
+          req.body,
+          req.user?.id ?? null
         )
-
-        await replaceChildren(db, inserted.rows[0].id, source)
-        await db.query('COMMIT')
-
-        return res.status(201).json(await fullQuotation(pool, inserted.rows[0].id))
+        return res.status(201).json(copy)
       } catch (error) {
-        await db.query('ROLLBACK')
+        const err = asHttpError(error)
+        if (err.status && err.payload) return res.status(err.status).json(err.payload)
         logger.error('Duplicate quotation error', { error: errorMessage(error), quotationId })
         if (errorCode(error) === '23505')
           return res.status(409).json({ error: 'Quotation correlative already exists' })
         return res.status(500).json({ error: 'Failed to duplicate quotation' })
-      } finally {
-        db.release()
       }
     }
   )

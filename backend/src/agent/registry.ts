@@ -14,6 +14,17 @@ import { procesarCorreoCotizacionTool } from './tools/emailIntakeTool'
 import { cubicarEspecificacionHvacTool } from './tools/specCubicatorTool'
 import { analizarWinLossClienteTool, prepararSeguimientoCotizacionTool } from './tools/followUpTool'
 import { CUBICADOR_TOOLS } from './tools/cubicadorTools'
+import { editarLineasTool, versionarCotizacionTool } from './tools/lineasTool'
+import { cambiarEstadoCotizacionTool, cambiarEstadoFacturaTool } from './tools/estadoTool'
+import {
+  buscarCotizacionesTool,
+  consultarFacturasTool,
+  consultarKpisTool,
+  consultarMantencionesTool,
+  consultarProyectosTool,
+} from './tools/consultasTool'
+import { actualizarProyectoTool } from './tools/modulosTool'
+import { abrirPantallaTool, generarPdfTool } from './tools/pantallaTool'
 
 export class ToolRegistry {
   private tools = new Map<string, AgentTool>()
@@ -33,6 +44,22 @@ export class ToolRegistry {
     this.register(analizarWinLossClienteTool)
     this.register(prepararSeguimientoCotizacionTool)
     for (const tool of CUBICADOR_TOOLS) this.register(tool)
+    for (const tool of [
+      editarLineasTool,
+      versionarCotizacionTool,
+      cambiarEstadoCotizacionTool,
+      cambiarEstadoFacturaTool,
+      buscarCotizacionesTool,
+      consultarKpisTool,
+      consultarMantencionesTool,
+      consultarProyectosTool,
+      consultarFacturasTool,
+      actualizarProyectoTool,
+      abrirPantallaTool,
+      generarPdfTool,
+    ]) {
+      this.register(tool)
+    }
   }
 
   register(tool: AgentTool): void {

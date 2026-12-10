@@ -265,6 +265,7 @@ export async function runSegment(
         state.step!++
         state.pasos.push(executed.result.summary)
         if (executed.pending) state.pending!.push(executed.pending)
+        if (executed.result.uiAction) state.uiActions!.push(executed.result.uiAction)
         await recordStepAudit(pool, runId, null, {
           idx: state.step!,
           tool: call.name,

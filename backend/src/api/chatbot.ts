@@ -469,6 +469,7 @@ export const createChatbotRouter = (pool: Pool) => {
             muestras: agentResult.muestras,
             advertencia: agentResult.advertencia,
             cubicador: agentResult.cubicador,
+            ui_actions: agentResult.ui_actions,
           })
         } catch (error) {
           logger.error('Chatbot: error en modo agente', { error: errorMessage(error), userId })

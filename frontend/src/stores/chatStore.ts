@@ -8,6 +8,9 @@ import {
   type RunView,
 } from '../api/api'
 import { resumeRun, setRunFinishedHandler, trackRun } from './runStore'
+import { pushUiActions } from './uiActionsStore'
+import { useMaestro } from './maestro-store'
+import { useProjects } from './projects-store'
 
 // Historial de la conversación con el asistente: estado de sesión (como
 // uiStore.ts), no de negocio — no se persiste. Lo que el bot efectivamente
@@ -78,6 +81,7 @@ let nextMessageId = 0
 // un mensaje más, con sus acciones por confirmar.
 setRunFinishedHandler((run: RunView) => {
   if (run.status === 'cancelled') return
+  pushUiActions(run.ui_actions)
   const reply =
     run.reply ??
     (run.status === 'error' ? 'La tarea falló. Intente de nuevo.' : 'La tarea se detuvo.')
@@ -141,6 +145,7 @@ export async function sendChatMessage(instruction: string, quotationId?: string 
       useChatStore.setState({ agentMode: true })
     }
     if (data.run) trackRun(data.run)
+    pushUiActions(data.ui_actions)
     const cubicador = data.cubicador
     if (cubicador && hayTarjeta(cubicador.borrador_id)) {
       // F8: la tarjeta de ese borrador ya existe; se actualiza, no se duplica.
@@ -210,6 +215,10 @@ export async function resolveChatAction(actionId: string, decision: 'confirm' | 
     setActionState(actionId, decision === 'confirm' ? 'confirmed' : 'cancelled')
     // F8: el estado nuevo del listado (p. ej. 'ingresado') va a la tarjeta existente.
     if (res.cubicador) actualizarTarjeta(res.cubicador)
+    if (decision === 'confirm') {
+      void useMaestro.getState().refreshAfterAgent()
+      void useProjects.getState().loadProjects()
+    }
     const data: ChatMessageResponse = {
       reply: res.reply,
       quotation: res.quotation,

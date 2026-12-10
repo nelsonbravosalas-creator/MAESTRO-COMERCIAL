@@ -1,3 +1,4 @@
+import { showToast } from './uiStore'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import {
@@ -344,6 +345,8 @@ interface MaestroState {
 
   // ── API sync
   loadData: () => Promise<void>
+  /** Trae lo que el asistente cambió, sin pisar lo que no se ha guardado. */
+  refreshAfterAgent: () => Promise<void>
   forceSyncAll: () => Promise<{ pushed: number; pulled: number; errors: number }>
   reloadActive: () => Promise<void>
 
@@ -567,6 +570,26 @@ export const useMaestro = create<MaestroState>()(
         } catch (err) {
           console.warn('[maestro] Backend no disponible, usando datos locales:', err)
           set({ apiReady: false })
+        }
+      },
+
+      refreshAfterAgent: async () => {
+        const { activeId, unsaved, quotations } = get()
+        const local = unsaved ? quotations.find(q => q.id === activeId) : undefined
+        await get().loadData()
+        if (!local) {
+          const fresh = get().quotations.find(q => q.id === activeId)
+          const before = quotations.find(q => q.id === activeId)
+          if (fresh && before && fresh.version !== before.version) await get().reloadActive()
+          return
+        }
+        const server = get().quotations.find(q => q.id === local.id)
+        set(s => ({ quotations: s.quotations.map(q => (q.id === local.id ? local : q)) }))
+        if (server && server.version !== local.version) {
+          showToast(
+            'Hay cambios sin guardar: recarga la cotización para ver lo que hizo el asistente',
+            'error'
+          )
         }
       },
 

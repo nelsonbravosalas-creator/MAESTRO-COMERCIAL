@@ -4,23 +4,23 @@
 permisos empieza aquí, se refleja en el backend (`roleMiddleware` en cada router)
 y luego en el frontend (`usePermissions`, solo UX — el control real es el backend).
 
-| Recurso | Acción | admin | manager | user |
-|---|---|:--:|:--:|:--:|
-| Cotizaciones | listar / ver | ✅ | ✅ | ✅ |
-| Cotizaciones | crear / editar | ✅ | ✅ | ✅ |
-| Cotizaciones | cambiar estado (emitir/adjudicar/anular) | ✅ | ✅ | ❌ |
-| Cotizaciones | eliminar | ✅ | ❌ | ❌ |
-| Proyectos | ver / registrar avance y costos | ✅ | ✅ | ✅ |
-| Proyectos | crear / editar | ✅ | ✅ | ✅ |
-| Proyectos | eliminar | ✅ | ❌ | ❌ |
-| Clientes | crear / editar | ✅ | ✅ | ✅ |
-| Clientes | eliminar | ✅ | ❌ | ❌ |
-| Facturas | ver | ✅ | ✅ | ✅ |
-| Facturas | emitir / cambiar estado | ✅ | ✅ | ❌ |
-| Facturas | eliminar | ✅ | ❌ | ❌ |
-| Catálogo | crear / editar | ✅ | ✅ | ❌ |
-| Catálogo | eliminar | ✅ | ❌ | ❌ |
-| Configuración | modificar | ✅ | ❌ | ❌ |
+| Recurso       | Acción                                   | admin | manager | user |
+| ------------- | ---------------------------------------- | :---: | :-----: | :--: |
+| Cotizaciones  | listar / ver                             |  ✅   |   ✅    |  ✅  |
+| Cotizaciones  | crear / editar                           |  ✅   |   ✅    |  ✅  |
+| Cotizaciones  | cambiar estado (emitir/adjudicar/anular) |  ✅   |   ✅    |  ❌  |
+| Cotizaciones  | eliminar                                 |  ✅   |   ❌    |  ❌  |
+| Proyectos     | ver / registrar avance y costos          |  ✅   |   ✅    |  ✅  |
+| Proyectos     | crear / editar                           |  ✅   |   ✅    |  ✅  |
+| Proyectos     | eliminar                                 |  ✅   |   ❌    |  ❌  |
+| Clientes      | crear / editar                           |  ✅   |   ✅    |  ✅  |
+| Clientes      | eliminar                                 |  ✅   |   ❌    |  ❌  |
+| Facturas      | ver                                      |  ✅   |   ✅    |  ✅  |
+| Facturas      | emitir / cambiar estado                  |  ✅   |   ✅    |  ❌  |
+| Facturas      | eliminar                                 |  ✅   |   ❌    |  ❌  |
+| Catálogo      | crear / editar                           |  ✅   |   ✅    |  ❌  |
+| Catálogo      | eliminar                                 |  ✅   |   ❌    |  ❌  |
+| Configuración | modificar                                |  ✅   |   ❌    |  ❌  |
 
 ## Estado de implementación (2026-07-30)
 
@@ -46,6 +46,12 @@ autenticado, sin restricción de rol. No estaban en la evidencia original del
 hallazgo C-10 y no se tocaron para no cambiar comportamiento sin una decisión
 explícita sobre si un `user` debe poder quitar su propia asignación/tarea.
 Definir la regla y aplicarla es trabajo pendiente de seguimiento.
+
+## Asistente (chat)
+
+Las herramientas respetan la misma matriz: `cambiar_estado_cotizacion` y `cambiar_estado_factura` son
+solo `admin` y `manager`; una cotización bloqueada solo la edita `admin`. Toda escritura queda
+propuesta hasta que la persona la confirma. Solo el dueño de una tarea puede verla o cancelarla.
 
 ## Frontend
 

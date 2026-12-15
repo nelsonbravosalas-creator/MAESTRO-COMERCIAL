@@ -405,3 +405,31 @@
     width: auto;
   }
 }
+
+/* Tarea del agente: preguntas y avance */
+.chat-plan {
+  padding: 10px 12px;
+  border: 1px solid var(--border, var(--text-muted));
+  border-radius: var(--radius-sm);
+  font-size: 0.85rem;
+}
+
+.chat-plan fieldset {
+  border: 0;
+  margin: 8px 0;
+  padding: 0;
+}
+
+.chat-plan label {
+  display: block;
+  cursor: pointer;
+}
+
+.chat-plan input[type='text'] {
+  width: 100%;
+}
+
+.chat-plan-buttons {
+  display: flex;
+  gap: 8px;
+}

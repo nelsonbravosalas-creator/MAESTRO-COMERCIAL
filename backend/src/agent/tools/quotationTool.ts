@@ -99,6 +99,7 @@ export const verCotizacionTool: AgentTool = {
 
     // A-21: Minimización de datos personales — no exponemos RUT, email ni teléfono del cliente al LLM.
     const sanitizedItems = (q.line_items ?? []).map((li: Record<string, unknown>) => ({
+      linea_id: li.id,
       categoria: li.category_id,
       descripcion: scrubPii(String(li.description ?? '')),
       unidad: li.unit_name,

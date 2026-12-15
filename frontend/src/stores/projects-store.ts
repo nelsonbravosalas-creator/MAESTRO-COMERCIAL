@@ -52,7 +52,10 @@ interface ProjectsState {
   createProject: (data: Partial<ProjectFull>) => Promise<ProjectFull>
   updateProject: (id: string, data: Partial<ProjectFull>) => Promise<void>
   deleteProject: (id: string) => Promise<void>
-  addCost: (projectId: string, cost: Omit<ExecutionCost, 'id' | 'project_id' | 'created_at' | 'created_by'>) => Promise<void>
+  addCost: (
+    projectId: string,
+    cost: Omit<ExecutionCost, 'id' | 'project_id' | 'created_at' | 'created_by'>
+  ) => Promise<void>
   updateCost: (projectId: string, costId: string, cost: Partial<ExecutionCost>) => Promise<void>
   deleteCost: (projectId: string, costId: string) => Promise<void>
   assignUser: (projectId: string, userId: string) => Promise<void>
@@ -61,11 +64,11 @@ interface ProjectsState {
 
 const computeCritical = (projects: ProjectFull[]) => {
   const today = new Date().toISOString().slice(0, 10)
-  return projects.filter(p =>
-    p.status !== 'completed' && p.status !== 'cancelled' && (
-      (p.budget > 0 && p.gasto_real > p.budget) ||
-      (p.end_date && p.end_date < today)
-    )
+  return projects.filter(
+    p =>
+      p.status !== 'completed' &&
+      p.status !== 'cancelled' &&
+      ((p.budget > 0 && p.gasto_real > p.budget) || (p.end_date && p.end_date < today))
   ).length
 }
 
@@ -78,14 +81,14 @@ export const useProjects = create<ProjectsState>()((set, _get) => ({
   loadProjects: async () => {
     set({ loading: true })
     try {
-      const raw = await api.getProjects() as ProjectFull[]
+      const raw = (await api.getProjects()) as ProjectFull[]
       // El endpoint GET /projects no devuelve assignments ni costs; normalizar para evitar undefined
       const projects = raw.map(p => ({
         ...p,
-        gasto_real:  Number(p.gasto_real)  || 0,
-        saldo:       Number(p.saldo)        || 0,
-        assignments: p.assignments          ?? [],
-        costs:       p.costs               ?? [],
+        gasto_real: Number(p.gasto_real) || 0,
+        saldo: Number(p.saldo) || 0,
+        assignments: p.assignments ?? [],
+        costs: p.costs ?? [],
       }))
       set({ projects, criticalCount: computeCritical(projects), loading: false })
     } catch {
@@ -93,12 +96,12 @@ export const useProjects = create<ProjectsState>()((set, _get) => ({
     }
   },
 
-  loadProject: async (id) => {
+  loadProject: async id => {
     try {
-      const project = await api.getProject(id) as ProjectFull
+      const project = (await api.getProject(id)) as ProjectFull
       set(s => ({
         projects: s.projects.some(p => p.id === id)
-          ? s.projects.map(p => p.id === id ? project : p)
+          ? s.projects.map(p => (p.id === id ? project : p))
           : [...s.projects, project],
       }))
     } catch {
@@ -106,15 +109,15 @@ export const useProjects = create<ProjectsState>()((set, _get) => ({
     }
   },
 
-  setActive: (id) => set({ activeId: id }),
+  setActive: id => set({ activeId: id }),
 
-  createProject: async (data) => {
-    const created = await api.createProject(data) as ProjectFull
+  createProject: async data => {
+    const created = (await api.createProject(data)) as ProjectFull
     // El backend devuelve solo la fila insertada sin estos campos calculados
     created.assignments = []
-    created.costs       = []
-    created.gasto_real  = 0
-    created.saldo       = Number(created.budget) || 0
+    created.costs = []
+    created.gasto_real = 0
+    created.saldo = Number(created.budget) || 0
     set(s => {
       const projects = [...s.projects, created]
       return { projects, criticalCount: computeCritical(projects) }
@@ -123,18 +126,22 @@ export const useProjects = create<ProjectsState>()((set, _get) => ({
   },
 
   updateProject: async (id, data) => {
-    const updated = await api.updateProject(id, data) as ProjectFull
+    const updated = (await api.updateProject(id, data)) as ProjectFull
     set(s => {
-      const projects = s.projects.map(p => p.id === id ? { ...p, ...updated } : p)
+      const projects = s.projects.map(p => (p.id === id ? { ...p, ...updated } : p))
       return { projects, criticalCount: computeCritical(projects) }
     })
   },
 
-  deleteProject: async (id) => {
+  deleteProject: async id => {
     await api.deleteProject(id)
     set(s => {
       const projects = s.projects.filter(p => p.id !== id)
-      return { projects, activeId: s.activeId === id ? null : s.activeId, criticalCount: computeCritical(projects) }
+      return {
+        projects,
+        activeId: s.activeId === id ? null : s.activeId,
+        criticalCount: computeCritical(projects),
+      }
     })
   },
 
@@ -155,7 +162,7 @@ export const useProjects = create<ProjectsState>()((set, _get) => ({
     set(s => ({
       projects: s.projects.map(p => {
         if (p.id !== projectId) return p
-        const costs = (p.costs || []).map(c => c.id === costId ? updated : c)
+        const costs = (p.costs || []).map(c => (c.id === costId ? updated : c))
         const gasto_real = costs.reduce((a, c) => a + c.quantity * c.unit_price, 0)
         return { ...p, costs, gasto_real, saldo: p.budget - gasto_real }
       }),
@@ -178,8 +185,12 @@ export const useProjects = create<ProjectsState>()((set, _get) => ({
     const assignment = await api.assignUser(projectId, userId)
     set(s => ({
       projects: s.projects.map(p =>
-        p.id !== projectId ? p
-          : { ...p, assignments: [...(p.assignments || []).filter(a => a.user_id !== userId), assignment] }
+        p.id !== projectId
+          ? p
+          : {
+              ...p,
+              assignments: [...(p.assignments || []).filter(a => a.user_id !== userId), assignment],
+            }
       ),
     }))
   },
@@ -188,7 +199,8 @@ export const useProjects = create<ProjectsState>()((set, _get) => ({
     await api.removeAssignment(projectId, userId)
     set(s => ({
       projects: s.projects.map(p =>
-        p.id !== projectId ? p
+        p.id !== projectId
+          ? p
           : { ...p, assignments: (p.assignments || []).filter(a => a.user_id !== userId) }
       ),
     }))

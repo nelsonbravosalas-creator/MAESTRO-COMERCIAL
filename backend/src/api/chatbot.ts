@@ -6,6 +6,9 @@ import { env } from '../config/env'
 import { authMiddleware, AuthRequest } from '../middleware/auth'
 import { validate } from '../middleware/validate'
 import { runAgentLoop } from '../agent/loop'
+import { AVISO_BASICO, resolveMode, ModoChat } from '../agent/orq/mode'
+import { checkDirect, startTask } from '../agent/orq/start'
+import { GatewayDownError } from '../agent/orq/gateway'
 import { borradorActivo } from '../cubicador/borradores'
 import { resumirFicha } from '../cubicador/ejecutar'
 import { defaultToolRegistry } from '../agent/registry'
@@ -400,13 +403,15 @@ export const createChatbotRouter = (pool: Pool) => {
         ? await buildLlmGraphContext(pool, seedIds).catch(() => '')
         : ''
 
-      const isAgentMode =
-        env.AGENT_MODE || Boolean((req.body as Record<string, unknown>)?.agent_mode)
+      // El usuario que elige «Clásico» (agent_mode false) no entra a la orquestación.
+      const pedido = (req.body as { agent_mode?: boolean }).agent_mode
+      let modo: ModoChat = pedido === false ? { mode: 'actual' } : await resolveMode(pool)
+      const isAgentMode = modo.mode !== 'actual' || env.AGENT_MODE || Boolean(pedido)
       if (isAgentMode) {
         // Borrador del cubicador en curso: una falla degrada a "sin borrador", nunca bloquea el turno.
         const borrador = userId ? await borradorActivo(pool, userId).catch(() => null) : null
         try {
-          const agentResult = await runAgentLoop({
+          const ctx = {
             pool,
             userId,
             userRole: req.user?.role,
@@ -417,7 +422,34 @@ export const createChatbotRouter = (pool: Pool) => {
             runId: randomUUID(),
             model: env.AGENT_MODEL,
             cubicadorContexto: borrador ? resumirFicha(borrador) : undefined,
-          })
+          }
+
+          let plannerCostUsd: number | undefined
+          if (modo.mode === 'orq') {
+            try {
+              const started = await startTask(pool, ctx)
+              const { run } = started
+              plannerCostUsd = started.plannerCostUsd
+              if (run) {
+                return res.status(202).json({
+                  reply: run.plan?.tipo === 'plan' ? run.plan.resumen : 'Tarea en curso.',
+                  run,
+                  modo: modo.mode,
+                  aviso: modo.aviso,
+                })
+              }
+            } catch (error) {
+              if (!(error instanceof GatewayDownError)) throw error
+              logger.warn('Orquestación no disponible; modo básico', { error: error.message })
+              modo = { mode: 'basico', aviso: AVISO_BASICO }
+            }
+          }
+          let agentResult = await runAgentLoop(ctx)
+          if (plannerCostUsd !== undefined) {
+            const checked = await checkDirect(pool, instruction, agentResult, plannerCostUsd)
+            agentResult = checked.result
+            if (checked.aviso) modo = { ...modo, aviso: checked.aviso }
+          }
 
           const statusCode =
             agentResult.quotation && (agentResult.quotation as { id?: string })?.id && !quotationId
@@ -425,6 +457,7 @@ export const createChatbotRouter = (pool: Pool) => {
               : 200
           return res.status(statusCode).json({
             reply: agentResult.reply,
+            ...(modo.mode !== 'actual' ? { modo: modo.mode, aviso: modo.aviso } : {}),
             pasos: agentResult.steps.map(s => s.summary),
             steps: agentResult.steps,
             notas: agentResult.notas,
@@ -436,6 +469,7 @@ export const createChatbotRouter = (pool: Pool) => {
             muestras: agentResult.muestras,
             advertencia: agentResult.advertencia,
             cubicador: agentResult.cubicador,
+            ui_actions: agentResult.ui_actions,
           })
         } catch (error) {
           logger.error('Chatbot: error en modo agente', { error: errorMessage(error), userId })

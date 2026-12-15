@@ -11,6 +11,7 @@ import {
   type PendingActionState,
 } from '../stores/chatStore'
 import { CubicadorCard } from './CubicadorCard'
+import { RunSection } from './RunSection'
 import { useActiveQuotation } from '../stores/maestro-store'
 import '../styles/ChatPanel.css'
 
@@ -253,6 +254,7 @@ export function ChatPanel() {
                 }
               />
             )}
+            {m.data?.aviso && <p className="chat-msg-meta">⚠️ {m.data.aviso}</p>}
             {m.data?.notas && m.data.notas.length > 0 && (
               <ul className="chat-msg-notes">
                 {m.data.notas.map((n, i) => (
@@ -296,6 +298,7 @@ export function ChatPanel() {
             })}
           </div>
         ))}
+        <RunSection />
         {isSending && <div className="chat-msg chat-msg--bot chat-msg--thinking">Pensando…</div>}
       </div>
 

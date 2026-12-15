@@ -3,6 +3,7 @@ import './App.css'
 import './styles/shared.css'
 import Login from './pages/Login'
 import { useMaestro } from './stores/maestro-store'
+import { useUiActions, shiftUiAction, openUiAction } from './stores/uiActionsStore'
 import { useProjects } from './stores/projects-store'
 import { api } from './api/api'
 import { ToastHost } from './components/ToastHost'
@@ -232,6 +233,12 @@ function App() {
   const loadData = useMaestro(s => s.loadData)
   const criticalCount = useProjects(s => s.criticalCount)
   const headerRef = useHeaderHeightVar()
+  const uiQueue = useUiActions(s => s.queue)
+
+  useEffect(() => {
+    const action = shiftUiAction()
+    if (action) void openUiAction(action).then(page => page && setCurrentPage(page as Page))
+  }, [uiQueue])
 
   useEffect(() => {
     const token = localStorage.getItem('authToken')

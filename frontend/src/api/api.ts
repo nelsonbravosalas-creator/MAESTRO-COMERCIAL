@@ -171,6 +171,7 @@ export interface RawCatalogItem {
   unit_price: number | string
   is_active?: boolean
   sort_order?: number
+  reference_url?: string | null
 }
 
 export interface RawClient {
@@ -350,7 +351,13 @@ export interface ProjectCostPayload {
 // ── Mapeos backend ↔ UI ───────────────────────────────────────
 
 function toCatalogItemUI(i: RawCatalogItem): CatalogItemUI {
-  return { id: i.id, desc: i.description, unidad: i.unit_name, price: Number(i.unit_price) }
+  return {
+    id: i.id,
+    desc: i.description,
+    unidad: i.unit_name,
+    price: Number(i.unit_price),
+    ...(i.reference_url ? { url: i.reference_url } : {}),
+  }
 }
 
 function fromCatalogItemUI(catId: CategoryId, i: CatalogItemUI, sortOrder = 0) {
@@ -360,6 +367,7 @@ function fromCatalogItemUI(catId: CategoryId, i: CatalogItemUI, sortOrder = 0) {
     unit_name: i.unidad,
     unit_price: i.price,
     sort_order: sortOrder,
+    reference_url: i.url?.trim() || null,
   }
 }
 
@@ -443,7 +451,7 @@ function toMasterQuotation(q: RawQuotation): MasterQuotation {
   const catMap: Record<string, RawQuotationCategory> = {}
   for (const qc of q.categories ?? []) catMap[qc.category_id] = qc
 
-  const catIds: CategoryId[] = ['mo', 'log', 'mat', 'rep', 'ins', 'mec', 'ele']
+  const catIds: CategoryId[] = ['mo', 'log', 'mat', 'rep', 'ins', 'mec', 'ele', 'cu']
 
   const defaultCatMeta: Record<CategoryId, { label: string; color: string }> = {
     mo: { label: 'Mano de Obra Especializada', color: '#1e293b' },
@@ -453,6 +461,7 @@ function toMasterQuotation(q: RawQuotation): MasterQuotation {
     ins: { label: 'Insumos Industriales y Gases', color: '#164e63' },
     mec: { label: 'Materiales Mecánico', color: '#7c2d12' },
     ele: { label: 'Materiales Eléctricos', color: '#a16207' },
+    cu: { label: 'Piping de Cobre', color: '#b45309' },
   }
 
   const defaultMargins: Record<string, number> = {
@@ -463,6 +472,7 @@ function toMasterQuotation(q: RawQuotation): MasterQuotation {
     ins: 30,
     mec: 30,
     ele: 30,
+    cu: 30,
   }
 
   const categories: CostCategory[] = catIds.map(cid => {
@@ -488,6 +498,7 @@ function toMasterQuotation(q: RawQuotation): MasterQuotation {
     ins: [],
     mec: [],
     ele: [],
+    cu: [],
   }
   for (const li of q.line_items ?? []) {
     const cid = li.category_id as CategoryId
@@ -679,7 +690,7 @@ export interface CubicadorSupuesto {
   critico: boolean
 }
 
-export type CubicadorCategoria = 'mo' | 'log' | 'mat' | 'rep' | 'ins' | 'mec' | 'ele'
+export type CubicadorCategoria = 'mo' | 'log' | 'mat' | 'rep' | 'ins' | 'mec' | 'ele' | 'cu'
 
 export interface CubicadorItem {
   id: string

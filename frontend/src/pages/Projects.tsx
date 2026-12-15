@@ -17,6 +17,7 @@ const CATEGORY_LABELS: Record<CategoryId, string> = {
   ins: 'Insumos',
   mec: 'Materiales Mecánico',
   ele: 'Materiales Eléctricos',
+  cu: 'Piping de Cobre',
 }
 
 // ── Status labels/helpers ─────────────────────────────────────

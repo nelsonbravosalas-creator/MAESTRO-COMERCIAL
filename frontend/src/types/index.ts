@@ -5,7 +5,7 @@
 
 // ── Enums ─────────────────────────────────────────────────────
 export type UserRole = 'admin' | 'manager' | 'user'
-export type CategoryId = 'mo' | 'log' | 'mat' | 'rep' | 'ins' | 'mec' | 'ele'
+export type CategoryId = 'mo' | 'log' | 'mat' | 'rep' | 'ins' | 'mec' | 'ele' | 'cu'
 export type QuoteStatus =
   'Borrador' | 'Emitida' | 'Enviada' | 'Perdida' | 'Adjudicada' | 'Anulada' | 'Cerrada'
 export type OperState = 'Pendiente de ejecución' | 'En ejecución' | 'Terminada'
@@ -324,6 +324,7 @@ export interface CatalogItemUI {
   desc: string
   unidad: string
   price: number
+  url?: string // link de referencia del artículo (tienda), para buscarlo rápido
 }
 
 export type CatalogsUI = Record<CategoryId, CatalogItemUI[]>

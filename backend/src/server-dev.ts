@@ -91,6 +91,33 @@ const db = loadDB()
 const now = () => new Date().toISOString()
 const uid = () => randomUUID()
 
+// Librería "Piping de Cobre": la misma lista que siembra la migración 0029.
+const seedPipingCobre = () => {
+  if (db.catalog_items.some((i: any) => i.category_id === 'cu')) return
+  try {
+    const file = path.join(_dirname, 'db', 'data', 'piping-cobre.json')
+    const items = JSON.parse(fs.readFileSync(file, 'utf-8')) as any[]
+    for (const i of items) {
+      db.catalog_items.push({
+        id: uid(),
+        category_id: 'cu',
+        description: i.description,
+        unit_name: i.unit_name,
+        unit_price: i.unit_price,
+        is_active: true,
+        sort_order: i.sort_order,
+        reference_url: i.reference_url,
+        created_at: now(),
+        updated_at: now(),
+      })
+    }
+    saveDB(db)
+  } catch {
+    // sin la lista no hay nada que sembrar
+  }
+}
+seedPipingCobre()
+
 const cfg = (key: string) => db.app_config.find((c: any) => c.key === key)?.value
 
 // ── Facturas: saldo y estado de cobranza ────────────────────────
@@ -384,7 +411,15 @@ app.get('/api/catalog', requireAuth, (_req: Request, res: Response) => {
     .filter((i: any) => i.is_active !== false)
     .sort((a: any, b: any) => a.sort_order - b.sort_order)
 
-  const grouped: Record<string, any[]> = { mo: [], log: [], mat: [], rep: [], ins: [], mec: [] }
+  const grouped: Record<string, any[]> = {
+    mo: [],
+    log: [],
+    mat: [],
+    rep: [],
+    ins: [],
+    mec: [],
+    cu: [],
+  }
   items.forEach((i: any) => {
     if (grouped[i.category_id]) grouped[i.category_id].push(i)
   })
@@ -403,7 +438,7 @@ app.post(
   requireAuth,
   requireRole('admin', 'manager'),
   (req: AuthReq, res: Response) => {
-    const { category_id, description, unit_name, unit_price, sort_order } = req.body
+    const { category_id, description, unit_name, unit_price, sort_order, reference_url } = req.body
     if (!category_id || !description || !unit_name)
       return res.status(400).json({ error: 'category_id, description y unit_name son requeridos' })
 
@@ -415,6 +450,7 @@ app.post(
       unit_price: Number(unit_price) || 0,
       is_active: true,
       sort_order: Number(sort_order) || 0,
+      reference_url: reference_url || null,
       created_at: now(),
       updated_at: now(),
     }

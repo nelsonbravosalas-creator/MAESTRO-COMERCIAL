@@ -40,7 +40,7 @@ function item(id: string, unit: number): CostItem {
   return { id, desc: id, unidad: 'Und', cant: 1, unit, days: 1 }
 }
 function emptyItems(): Record<CategoryId, CostItem[]> {
-  return { mo: [], log: [], mat: [], rep: [], ins: [], mec: [], ele: [] }
+  return { mo: [], log: [], mat: [], rep: [], ins: [], mec: [], ele: [], cu: [] }
 }
 
 function makeQ(overrides: Partial<MasterQuotation> = {}): MasterQuotation {

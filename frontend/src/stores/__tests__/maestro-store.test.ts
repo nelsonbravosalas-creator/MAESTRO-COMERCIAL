@@ -62,7 +62,7 @@ function makeItem(overrides: Partial<CostItem> = {}): CostItem {
 }
 
 function emptyItems(): Record<CategoryId, CostItem[]> {
-  return { mo: [], log: [], mat: [], rep: [], ins: [], mec: [], ele: [] }
+  return { mo: [], log: [], mat: [], rep: [], ins: [], mec: [], ele: [], cu: [] }
 }
 
 function makeQuotation(overrides: Partial<MasterQuotation> = {}): MasterQuotation {
@@ -343,7 +343,7 @@ describe('loadData — no debe preservar items locales obsoletos', () => {
 })
 
 describe('saveCatalogs — el error dice qué fila falló (F6)', () => {
-  const vacio = () => ({ mo: [], log: [], mat: [], rep: [], ins: [], mec: [], ele: [] })
+  const vacio = () => ({ mo: [], log: [], mat: [], rep: [], ins: [], mec: [], ele: [], cu: [] })
 
   beforeEach(() => {
     vi.clearAllMocks()

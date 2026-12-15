@@ -17,7 +17,7 @@ CREATE TYPE payment_method   AS ENUM ('transferencia', 'cheque', 'efectivo', 'ta
 CREATE TYPE sii_doc_type     AS ENUM ('factura_afecta', 'factura_exenta', 'nota_credito');
 CREATE TYPE financing_type   AS ENUM ('factoring', 'confirming');
 CREATE TYPE financing_status AS ENUM ('cedida', 'anticipada', 'liquidada', 'rechazada');
-CREATE TYPE cost_category_id AS ENUM ('mo', 'log', 'mat', 'rep', 'ins', 'mec', 'ele');
+CREATE TYPE cost_category_id AS ENUM ('mo', 'log', 'mat', 'rep', 'ins', 'mec', 'ele', 'cu');
 CREATE TYPE term_type        AS ENUM ('scope', 'exclusion', 'commercial');
 CREATE TYPE audit_action     AS ENUM ('INSERT', 'UPDATE', 'DELETE');
 CREATE TYPE quotation_kind   AS ENUM ('project', 'maintenance');
@@ -110,6 +110,7 @@ CREATE TABLE catalog_items (
   unit_price  NUMERIC(14,2)    NOT NULL DEFAULT 0 CHECK (unit_price >= 0),
   is_active   BOOLEAN          NOT NULL DEFAULT true,
   sort_order  SMALLINT         NOT NULL DEFAULT 0,
+  reference_url TEXT,
   created_at  TIMESTAMPTZ      NOT NULL DEFAULT NOW(),
   updated_at  TIMESTAMPTZ      NOT NULL DEFAULT NOW()
 );

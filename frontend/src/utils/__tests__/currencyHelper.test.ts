@@ -23,7 +23,7 @@ const quotation = (over: Partial<MasterQuotation>): MasterQuotation => ({
   date: '',
   valid_until: '',
   categories: [],
-  items: { mo: [], log: [], mat: [], rep: [], ins: [], mec: [], ele: [] },
+  items: { mo: [], log: [], mat: [], rep: [], ins: [], mec: [], ele: [], cu: [] },
   client_name: '',
   scope: [],
   exclusions: [],

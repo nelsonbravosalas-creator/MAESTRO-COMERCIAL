@@ -178,7 +178,10 @@ export function systemCosteo(q: MasterQuotation, index: number): Costeo {
   if (sys && sys.categories && sys.items) {
     return { categories: sys.categories, items: sys.items }
   }
-  return { categories: [], items: { mo: [], log: [], mat: [], rep: [], ins: [], mec: [], ele: [] } }
+  return {
+    categories: [],
+    items: { mo: [], log: [], mat: [], rep: [], ins: [], mec: [], ele: [], cu: [] },
+  }
 }
 
 export function systemTotals(

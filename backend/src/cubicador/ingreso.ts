@@ -8,12 +8,13 @@ export const NOMBRE_CATEGORIA: Record<CategoriaLinea, string> = {
   ins: 'Insumos Industriales y Gases',
   mec: 'Materiales Mecánico',
   ele: 'Materiales Eléctricos',
+  cu: 'Piping de Cobre',
   mo: 'Mano de obra',
   rep: 'Repuestos',
   log: 'Logística',
 }
 
-const ORDEN: CategoriaLinea[] = ['mat', 'ins', 'mec', 'ele', 'mo', 'rep', 'log']
+const ORDEN: CategoriaLinea[] = ['mat', 'ins', 'mec', 'ele', 'cu', 'mo', 'rep', 'log']
 
 // Los ítems «sin precio» van con precio 0 para que manualItemsWarning avise.
 export function aLineas(resultado: ResultadoCubicacion): ImportLinea[] {

@@ -21,9 +21,10 @@ export const CAT_META: Record<CategoryId, { label: string; color: string; abbr: 
   ins: { label: 'Insumos Industriales y Gases', color: '#164e63', abbr: 'INS' },
   mec: { label: 'Materiales Mecánico', color: '#7c2d12', abbr: 'MEC' },
   ele: { label: 'Materiales Eléctricos', color: '#a16207', abbr: 'ELE' },
+  cu: { label: 'Piping de Cobre', color: '#b45309', abbr: 'CU' },
 }
 
-const CATS: CategoryId[] = ['mo', 'log', 'mat', 'rep', 'ins', 'mec', 'ele']
+const CATS: CategoryId[] = ['mo', 'log', 'mat', 'rep', 'ins', 'mec', 'ele', 'cu']
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -67,9 +68,80 @@ interface ItemRowProps {
   onPatch: (field: keyof CatalogItemUI, value: string | number) => void
   onDelete: () => void
   calc?: CalcProps
+  showRef?: boolean
 }
 
-function ItemRow({ idx, item, hasError, onPatch, onDelete, calc }: ItemRowProps) {
+// Solo se enlazan links http(s): nunca javascript: u otros esquemas.
+const esUrlSegura = (url: string | undefined): url is string =>
+  typeof url === 'string' && /^https?:\/\//i.test(url.trim())
+
+// Botón 🔗 que abre el artículo de referencia (Sodimac u otra tienda) y ✎ para
+// cambiar el link en un campo de la misma fila (Enter guarda, Esc cancela).
+function RefLink({ url, onChange }: { url?: string; onChange: (url: string) => void }) {
+  const [editando, setEditando] = useState<string | null>(null)
+
+  const guardar = () => {
+    if (editando === null) return
+    const limpio = editando.trim()
+    if (limpio && !esUrlSegura(limpio)) {
+      showToast('El link debe empezar con http:// o https://', 'error')
+      return
+    }
+    setEditando(null)
+    if (limpio !== (url ?? '')) onChange(limpio)
+  }
+
+  if (editando !== null) {
+    return (
+      <input
+        className="cat-cell-input cat-ref-input"
+        type="url"
+        value={editando}
+        placeholder="https://..."
+        aria-label="Link de referencia del artículo"
+        autoFocus
+        onChange={e => setEditando(e.target.value)}
+        onBlur={guardar}
+        onKeyDown={e => {
+          if (e.key === 'Enter') guardar()
+          if (e.key === 'Escape') setEditando(null)
+        }}
+      />
+    )
+  }
+
+  return (
+    <div className="cat-ref-wrap">
+      {esUrlSegura(url) ? (
+        <a
+          className="cat-btn-ref"
+          href={url.trim()}
+          target="_blank"
+          rel="noopener noreferrer"
+          title={`Abrir referencia: ${url}`}
+          aria-label="Abrir link de referencia del artículo"
+        >
+          🔗
+        </a>
+      ) : (
+        <span className="cat-btn-ref cat-btn-ref--empty" aria-hidden="true">
+          🔗
+        </span>
+      )}
+      <button
+        type="button"
+        className="cat-btn-ref-edit"
+        onClick={() => setEditando(url ?? '')}
+        title={url ? 'Cambiar link de referencia' : 'Agregar link de referencia'}
+        aria-label="Editar link de referencia"
+      >
+        ✎
+      </button>
+    </div>
+  )
+}
+
+function ItemRow({ idx, item, hasError, onPatch, onDelete, calc, showRef }: ItemRowProps) {
   // Una sola columna de precio: se ve con formato ($120.000) y al editar
   // muestra el número. El valor local existe solo mientras se edita, así nunca
   // queda desfasado del ítem.
@@ -150,6 +222,11 @@ function ItemRow({ idx, item, hasError, onPatch, onDelete, calc }: ItemRowProps)
           />
         </div>
       </td>
+      {showRef && (
+        <td className="cat-col-ref">
+          <RefLink url={item.url} onChange={v => onPatch('url', v)} />
+        </td>
+      )}
       <td className="cat-col-del">
         <button type="button" className="cat-btn-del" onClick={onDelete} title="Eliminar ítem">
           ✕
@@ -173,6 +250,8 @@ function CatTable({ catId, globalSearch, errorIdx, onRowEdited, remu }: CatTable
   const { catalogs, upsertCatalogItem, addCatalogItem, deleteCatalogItem } = useMaestro()
   const meta = CAT_META[catId]
   const items = catalogs[catId]
+  // Materiales Eléctricos se guarda en otra tabla, sin columna de link.
+  const showRef = catId !== 'ele'
   const fileRef = useRef<HTMLInputElement>(null)
 
   const filtered = useMemo(() => {
@@ -314,6 +393,7 @@ function CatTable({ catId, globalSearch, errorIdx, onRowEdited, remu }: CatTable
                 )}
                 <th className="cat-col-unit">Unidad</th>
                 <th className="cat-col-price">Precio unitario</th>
+                {showRef && <th className="cat-col-ref">Ref.</th>}
                 <th className="cat-col-del">
                   <span className="sr-only">Acciones</span>
                 </th>
@@ -328,6 +408,7 @@ function CatTable({ catId, globalSearch, errorIdx, onRowEdited, remu }: CatTable
                   hasError={errorIdx === i}
                   onPatch={(field, value) => handlePatch(i, field, value)}
                   onDelete={() => deleteCatalogItem(catId, i)}
+                  showRef={showRef}
                   calc={
                     remu && {
                       perfil: item.id ? remu.perfiles[item.id] : undefined,

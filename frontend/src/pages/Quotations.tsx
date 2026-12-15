@@ -83,7 +83,7 @@ export const fmtDate = (d: string) =>
     month: '2-digit',
     year: 'numeric',
   })
-const IMPORT_CATEGORY_IDS: CategoryId[] = ['mo', 'log', 'mat', 'rep', 'ins', 'mec', 'ele']
+const IMPORT_CATEGORY_IDS: CategoryId[] = ['mo', 'log', 'mat', 'rep', 'ins', 'mec', 'ele', 'cu']
 
 type ImportPreview = {
   fileName: string
@@ -102,6 +102,7 @@ const buildImportPreview = (payload: any, fileName: string): ImportPreview => {
     ins: 0,
     mec: 0,
     ele: 0,
+    cu: 0,
   }
   const margins = new Map<string, number>()
   for (const category of payload?.categorias ?? []) {
@@ -1652,7 +1653,14 @@ function TabBase() {
 // ── Tab Costeo ─────────────────────────────────────────────────────────────────
 
 export function CosteoRow({ catId }: { catId: CategoryId }) {
-  const { addItem, removeItem, patchItem, setCatMargin, toggleCat } = useMaestro()
+  const { addItem, removeItem, patchItem, setCatMargin, toggleCat, catalogs } = useMaestro()
+  // Link de referencia del artículo (tienda) según la descripción del catálogo.
+  const refUrl = (desc: string): string | undefined => {
+    const d = desc.trim().toLowerCase()
+    if (!d) return undefined
+    const url = catalogs[catId]?.find(c => c.desc.trim().toLowerCase() === d)?.url
+    return url && /^https?:\/\//i.test(url) ? url : undefined
+  }
   const q = useActiveQuotation()
   // La tabla de distancias (~400 kB) se carga solo si esta categoría ya tiene
   // una fila de "Cálculo de Distancias" que la necesite (fase F7). El hook va
@@ -1830,6 +1838,18 @@ export function CosteoRow({ catId }: { catId: CategoryId }) {
                       <span className="cost-row-total">{fmtCLP.format(rowTotal)}</span>
                     </td>
                     <td className="col-del">
+                      {refUrl(item.desc) && (
+                        <a
+                          className="btn-icon-sm btn-ref-row"
+                          href={refUrl(item.desc)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title="Abrir link de referencia del artículo"
+                          aria-label="Abrir link de referencia del artículo"
+                        >
+                          🔗
+                        </a>
+                      )}
                       <button
                         className="btn-icon-sm btn-del-row"
                         onClick={() => removeItem(catId, i)}
@@ -1862,7 +1882,7 @@ export function TabCosteo() {
 
   const isLocked = LOCKED_STATUSES.includes(q.status) && role !== 'admin'
 
-  const cats: CategoryId[] = ['mo', 'log', 'mat', 'rep', 'ins', 'mec', 'ele']
+  const cats: CategoryId[] = ['mo', 'log', 'mat', 'rep', 'ins', 'mec', 'ele', 'cu']
   const totals = calcTotals(q)
   const ivaRate = q.iva / 100
   const conIva = totals.venta * (1 + ivaRate)

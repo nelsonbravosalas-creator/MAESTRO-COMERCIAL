@@ -446,6 +446,10 @@
   background: var(--info-bg);
   color: var(--primary-text);
 }
+.cat-ref-input {
+  min-width: 220px;
+  font-size: 12px;
+}
 .cat-btn-ref--empty {
   opacity: 0.25;
   cursor: default;

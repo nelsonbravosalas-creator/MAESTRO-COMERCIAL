@@ -76,18 +76,40 @@ const esUrlSegura = (url: string | undefined): url is string =>
   typeof url === 'string' && /^https?:\/\//i.test(url.trim())
 
 // Botón 🔗 que abre el artículo de referencia (Sodimac u otra tienda) y ✎ para
-// cambiar el link.
+// cambiar el link en un campo de la misma fila (Enter guarda, Esc cancela).
 function RefLink({ url, onChange }: { url?: string; onChange: (url: string) => void }) {
-  const editar = () => {
-    const nuevo = window.prompt('Link de referencia del artículo (https://...)', url ?? '')
-    if (nuevo === null) return
-    const limpio = nuevo.trim()
+  const [editando, setEditando] = useState<string | null>(null)
+
+  const guardar = () => {
+    if (editando === null) return
+    const limpio = editando.trim()
     if (limpio && !esUrlSegura(limpio)) {
       showToast('El link debe empezar con http:// o https://', 'error')
       return
     }
-    onChange(limpio)
+    setEditando(null)
+    if (limpio !== (url ?? '')) onChange(limpio)
   }
+
+  if (editando !== null) {
+    return (
+      <input
+        className="cat-cell-input cat-ref-input"
+        type="url"
+        value={editando}
+        placeholder="https://..."
+        aria-label="Link de referencia del artículo"
+        autoFocus
+        onChange={e => setEditando(e.target.value)}
+        onBlur={guardar}
+        onKeyDown={e => {
+          if (e.key === 'Enter') guardar()
+          if (e.key === 'Escape') setEditando(null)
+        }}
+      />
+    )
+  }
+
   return (
     <div className="cat-ref-wrap">
       {esUrlSegura(url) ? (
@@ -109,7 +131,7 @@ function RefLink({ url, onChange }: { url?: string; onChange: (url: string) => v
       <button
         type="button"
         className="cat-btn-ref-edit"
-        onClick={editar}
+        onClick={() => setEditando(url ?? '')}
         title={url ? 'Cambiar link de referencia' : 'Agregar link de referencia'}
         aria-label="Editar link de referencia"
       >

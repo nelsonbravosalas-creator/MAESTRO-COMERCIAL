@@ -13,7 +13,7 @@ import { httpError } from '../../utils/httpError'
 // Categorías de línea que el modelo puede usar al proponer materiales.
 // Debe coincidir con CATEGORY_IDS de api/quotations.ts: cualquier otra
 // categoría se descartaría en silencio al guardar (F1).
-export const CATEGORIAS_LINEA = ['mat', 'mec', 'ele', 'ins', 'rep', 'mo', 'log'] as const
+export const CATEGORIAS_LINEA = ['mat', 'mec', 'ele', 'cu', 'ins', 'rep', 'mo', 'log'] as const
 
 // Rechaza al proponer una categoría que la cotización no guardaría (F1).
 export function validarCategoriasMateriales(args: Record<string, unknown>): void {

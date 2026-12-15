@@ -6,10 +6,18 @@ import { validate } from '../middleware/validate'
 import { uuidParams } from '../schemas/common'
 import { catalogItemSchema } from '../schemas/catalog'
 
-const CATEGORIES = ['mo', 'log', 'mat', 'rep', 'ins', 'mec']
+const CATEGORIES = ['mo', 'log', 'mat', 'rep', 'ins', 'mec', 'cu']
 
 const groupedCatalog = (rows: any[]) => {
-  const grouped: Record<string, any[]> = { mo: [], log: [], mat: [], rep: [], ins: [], mec: [] }
+  const grouped: Record<string, any[]> = {
+    mo: [],
+    log: [],
+    mat: [],
+    rep: [],
+    ins: [],
+    mec: [],
+    cu: [],
+  }
   for (const row of rows) {
     if (grouped[row.category_id]) grouped[row.category_id].push(row)
   }
@@ -24,7 +32,7 @@ export const createCatalogRouter = (pool: Pool) => {
     try {
       const result = await pool.query(
         `SELECT id, category_id, description, unit_name, unit_price, is_active, sort_order,
-                created_at, updated_at
+                reference_url, created_at, updated_at
            FROM catalog_items
           WHERE is_active = true
           ORDER BY category_id, sort_order, description`
@@ -44,7 +52,7 @@ export const createCatalogRouter = (pool: Pool) => {
 
       const result = await pool.query(
         `SELECT id, category_id, description, unit_name, unit_price, is_active, sort_order,
-                created_at, updated_at
+                reference_url, created_at, updated_at
            FROM catalog_items
           WHERE category_id = $1
             AND is_active = true
@@ -64,13 +72,22 @@ export const createCatalogRouter = (pool: Pool) => {
     validate({ body: catalogItemSchema }),
     async (req, res) => {
       try {
-        const { category_id, description, unit_name, unit_price, sort_order } = req.body
+        const { category_id, description, unit_name, unit_price, sort_order, reference_url } =
+          req.body
 
         const result = await pool.query(
-          `INSERT INTO catalog_items (category_id, description, unit_name, unit_price, sort_order)
-         VALUES ($1, $2, $3, $4, $5)
+          `INSERT INTO catalog_items (category_id, description, unit_name, unit_price, sort_order,
+                                     reference_url)
+         VALUES ($1, $2, $3, $4, $5, $6)
          RETURNING *`,
-          [category_id, description, unit_name, Number(unit_price) || 0, Number(sort_order) || 0]
+          [
+            category_id,
+            description,
+            unit_name,
+            Number(unit_price) || 0,
+            Number(sort_order) || 0,
+            reference_url ?? null,
+          ]
         )
 
         return res.status(201).json(result.rows[0])
@@ -87,8 +104,10 @@ export const createCatalogRouter = (pool: Pool) => {
     validate({ params: uuidParams('id'), body: catalogItemSchema }),
     async (req, res) => {
       try {
-        const { category_id, description, unit_name, unit_price, sort_order } = req.body
+        const { category_id, description, unit_name, unit_price, sort_order, reference_url } =
+          req.body
 
+        // reference_url ausente (undefined) = no tocar el link guardado.
         const result = await pool.query(
           `UPDATE catalog_items
             SET category_id = $1,
@@ -96,6 +115,7 @@ export const createCatalogRouter = (pool: Pool) => {
                 unit_name = $3,
                 unit_price = $4,
                 sort_order = $5,
+                reference_url = CASE WHEN $7::boolean THEN $8 ELSE reference_url END,
                 updated_at = NOW()
           WHERE id = $6
           RETURNING *`,
@@ -106,6 +126,8 @@ export const createCatalogRouter = (pool: Pool) => {
             Number(unit_price) || 0,
             Number(sort_order) || 0,
             req.params.id,
+            reference_url !== undefined,
+            reference_url ?? null,
           ]
         )
 

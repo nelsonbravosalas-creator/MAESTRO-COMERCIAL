@@ -36,7 +36,7 @@ const VALID_STATUSES = [
   'Cerrada',
 ]
 const VALID_OPER_STATES = ['Pendiente de ejecución', 'En ejecución', 'Terminada']
-const CATEGORY_IDS = ['mo', 'log', 'mat', 'rep', 'ins', 'mec', 'ele']
+const CATEGORY_IDS = ['mo', 'log', 'mat', 'rep', 'ins', 'mec', 'ele', 'cu']
 const TERM_TYPES = ['scope', 'exclusion', 'commercial']
 export const MARGEN_CATEGORIA_NUEVA = 30
 
@@ -61,6 +61,7 @@ const CATEGORY_LABELS: Record<string, string> = {
   ins: 'Insumos Industriales y Gases',
   mec: 'Materiales Mecanico',
   ele: 'Materiales Electricos',
+  cu: 'Piping de Cobre',
 }
 const CATEGORY_COLORS: Record<string, string> = {
   mo: '#1e293b',
@@ -70,6 +71,7 @@ const CATEGORY_COLORS: Record<string, string> = {
   ins: '#164e63',
   mec: '#7c2d12',
   ele: '#a16207',
+  cu: '#b45309',
 }
 
 const VALID_KINDS = ['project', 'maintenance']

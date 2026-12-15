@@ -818,6 +818,7 @@
 .col-del {
   width: 36px;
   text-align: center;
+  white-space: nowrap;
 }
 
 .cost-item-input {
@@ -1506,6 +1507,16 @@
 .btn-del-row:hover {
   background: var(--danger-bg);
   color: var(--danger-text);
+}
+.btn-ref-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  margin-right: 2px;
+}
+.btn-ref-row:hover {
+  background: var(--info-bg);
 }
 
 /* Botones compartidos y modal de confirmación: ver styles/shared.css */

@@ -1,0 +1,402 @@
+[
+  {
+    "description": "Cañería de cobre Tipo L 1/4\" x 6 m",
+    "unit_name": "Tira 6m",
+    "unit_price": 19990,
+    "reference_url": "https://www.sodimac.cl/sodimac-cl/buscar?Ntt=ca%C3%B1eria+cobre+L+1%2F4",
+    "fuente": "estimado",
+    "sort_order": 0
+  },
+  {
+    "description": "Cañería de cobre Tipo L 3/8\" x 6 m",
+    "unit_name": "Tira 6m",
+    "unit_price": 27990,
+    "reference_url": "https://www.sodimac.cl/sodimac-cl/buscar?Ntt=ca%C3%B1eria+cobre+L+3%2F8",
+    "fuente": "estimado",
+    "sort_order": 1
+  },
+  {
+    "description": "Cañería de cobre Tipo L 1/2\" x 6 m",
+    "unit_name": "Tira 6m",
+    "unit_price": 36790,
+    "reference_url": "https://www.sodimac.cl/sodimac-cl/articulo/110312368/caneria-l-cobre-gas-1-2-x6-m/110312372",
+    "fuente": "Sodimac",
+    "sort_order": 2
+  },
+  {
+    "description": "Cañería de cobre Tipo L 5/8\" x 6 m",
+    "unit_name": "Tira 6m",
+    "unit_price": 45990,
+    "reference_url": "https://www.sodimac.cl/sodimac-cl/buscar?Ntt=ca%C3%B1eria+cobre+L+5%2F8",
+    "fuente": "estimado",
+    "sort_order": 3
+  },
+  {
+    "description": "Cañería de cobre Tipo L 3/4\" x 6 m",
+    "unit_name": "Tira 6m",
+    "unit_price": 52990,
+    "reference_url": "https://www.sodimac.cl/sodimac-cl/articulo/110317136/Caneria-Cobre-L-Gas-Agua-3-4-x-6-m/110317138",
+    "fuente": "Sodimac",
+    "sort_order": 4
+  },
+  {
+    "description": "Cañería de cobre Tipo L 7/8\" x 6 m",
+    "unit_name": "Tira 6m",
+    "unit_price": 69990,
+    "reference_url": "https://www.sodimac.cl/sodimac-cl/buscar?Ntt=ca%C3%B1eria+cobre+L+7%2F8",
+    "fuente": "estimado",
+    "sort_order": 5
+  },
+  {
+    "description": "Cañería de cobre Tipo L 1\" x 6 m",
+    "unit_name": "Tira 6m",
+    "unit_price": 88990,
+    "reference_url": "https://www.sodimac.cl/sodimac-cl/articulo/110276536/Caneria-L-Cobre-Gas-Agua-1-x6-m/110276537",
+    "fuente": "Sodimac",
+    "sort_order": 6
+  },
+  {
+    "description": "Cañería de cobre Tipo K 1/4\" x 6 m",
+    "unit_name": "Tira 6m",
+    "unit_price": 39000,
+    "reference_url": "https://www.weitzler.cl/etiqueta/canerias-cobre/",
+    "fuente": "estimado",
+    "sort_order": 7
+  },
+  {
+    "description": "Cañería de cobre Tipo K 3/8\" x 6 m",
+    "unit_name": "Tira 6m",
+    "unit_price": 54000,
+    "reference_url": "https://www.weitzler.cl/producto/caneria-cobre-tipo-k-3-8-pulgada-x-6-metros/",
+    "fuente": "estimado",
+    "sort_order": 8
+  },
+  {
+    "description": "Cañería de cobre Tipo K 1/2\" x 6 m",
+    "unit_name": "Tira 6m",
+    "unit_price": 70020,
+    "reference_url": "https://www.weitzler.cl/producto/caneria-cobre-tipo-k-1-2-pulgada-x-6-metros/",
+    "fuente": "Weitzler",
+    "sort_order": 9
+  },
+  {
+    "description": "Cañería de cobre Tipo K 5/8\" x 6 m",
+    "unit_name": "Tira 6m",
+    "unit_price": 99000,
+    "reference_url": "https://www.weitzler.cl/etiqueta/canerias-cobre/",
+    "fuente": "estimado",
+    "sort_order": 10
+  },
+  {
+    "description": "Cañería de cobre Tipo K 3/4\" x 6 m",
+    "unit_name": "Tira 6m",
+    "unit_price": 127560,
+    "reference_url": "https://www.weitzler.cl/producto/caneria-cobre-tipo-k-3-4-pulgada-x-6-metros/",
+    "fuente": "Weitzler",
+    "sort_order": 11
+  },
+  {
+    "description": "Cañería de cobre Tipo K 7/8\" x 6 m",
+    "unit_name": "Tira 6m",
+    "unit_price": 147000,
+    "reference_url": "https://www.weitzler.cl/etiqueta/canerias-cobre/",
+    "fuente": "estimado",
+    "sort_order": 12
+  },
+  {
+    "description": "Cañería de cobre Tipo K 1\" x 6 m",
+    "unit_name": "Tira 6m",
+    "unit_price": 167340,
+    "reference_url": "https://www.weitzler.cl/producto/caneria-cobre-tipo-k-1-pulgada-x-6-metros/",
+    "fuente": "Weitzler",
+    "sort_order": 13
+  },
+  {
+    "description": "Tubería de cobre flexible en rollo 1/4\" x 15 m",
+    "unit_name": "Rollo 15m",
+    "unit_price": 37990,
+    "reference_url": "https://listado.mercadolibre.cl/rollo-cobre-1-4-15-metros",
+    "fuente": "Mercado Libre",
+    "sort_order": 14
+  },
+  {
+    "description": "Tubería de cobre flexible en rollo 3/8\" x 15 m",
+    "unit_name": "Rollo 15m",
+    "unit_price": 56800,
+    "reference_url": "https://listado.mercadolibre.cl/rollo-cobre-3-8-15-metros",
+    "fuente": "Mercado Libre",
+    "sort_order": 15
+  },
+  {
+    "description": "Tubería de cobre flexible en rollo 1/2\" x 15 m",
+    "unit_name": "Rollo 15m",
+    "unit_price": 71990,
+    "reference_url": "https://listado.mercadolibre.cl/rollo-cobre-1-2-15-metros",
+    "fuente": "Mercado Libre",
+    "sort_order": 16
+  },
+  {
+    "description": "Tubería de cobre flexible en rollo 5/8\" x 15 m",
+    "unit_name": "Rollo 15m",
+    "unit_price": 119900,
+    "reference_url": "https://listado.mercadolibre.cl/rollo-cobre-5-8-15-metros",
+    "fuente": "Mercado Libre",
+    "sort_order": 17
+  },
+  {
+    "description": "Tubería de cobre flexible en rollo 3/4\" x 15 m",
+    "unit_name": "Rollo 15m",
+    "unit_price": 149990,
+    "reference_url": "https://listado.mercadolibre.cl/rollo-cobre-3-4-15-metros",
+    "fuente": "estimado",
+    "sort_order": 18
+  },
+  {
+    "description": "Tubería de cobre flexible en rollo 7/8\" x 15 m",
+    "unit_name": "Rollo 15m",
+    "unit_price": 181723,
+    "reference_url": "https://www.koalition.cl/producto/rollo-cobre-acr-koalition-flex-b280/",
+    "fuente": "Koalition",
+    "sort_order": 19
+  },
+  {
+    "description": "Codo 90° bronce SO-SO 1/2\"",
+    "unit_name": "Und",
+    "unit_price": 1260,
+    "reference_url": "https://www.sodimac.cl/sodimac-cl/articulo/110265270/Codo-Bronce-SO-SO-1-2-1u/110265276",
+    "fuente": "Sodimac",
+    "sort_order": 20
+  },
+  {
+    "description": "Codo 90° bronce SO-SO 3/4\"",
+    "unit_name": "Und",
+    "unit_price": 2290,
+    "reference_url": "https://www.sodimac.cl/sodimac-cl/buscar?Ntt=codo+bronce+so+so+3%2F4",
+    "fuente": "estimado",
+    "sort_order": 21
+  },
+  {
+    "description": "Codo 90° bronce SO-SO 1\"",
+    "unit_name": "Und",
+    "unit_price": 4490,
+    "reference_url": "https://www.sodimac.cl/sodimac-cl/buscar?Ntt=codo+bronce+so+so+1",
+    "fuente": "estimado",
+    "sort_order": 22
+  },
+  {
+    "description": "Codo 90° bronce SO-SO 1 1/4\"",
+    "unit_name": "Und",
+    "unit_price": 7490,
+    "reference_url": "https://www.sodimac.cl/sodimac-cl/buscar?Ntt=codo+bronce+so+so+1+1%2F4",
+    "fuente": "estimado",
+    "sort_order": 23
+  },
+  {
+    "description": "Codo 90° bronce SO-SO 1 1/2\"",
+    "unit_name": "Und",
+    "unit_price": 10990,
+    "reference_url": "https://www.sodimac.cl/sodimac-cl/buscar?Ntt=codo+bronce+so+so+1+1%2F2",
+    "fuente": "Mercado Libre",
+    "sort_order": 24
+  },
+  {
+    "description": "Codo 90° bronce SO-SO 2\"",
+    "unit_name": "Und",
+    "unit_price": 16990,
+    "reference_url": "https://www.sodimac.cl/sodimac-cl/buscar?Ntt=codo+bronce+so+so+2",
+    "fuente": "Mercado Libre",
+    "sort_order": 25
+  },
+  {
+    "description": "Tee bronce SO-SO-SO 1/2\"",
+    "unit_name": "Und",
+    "unit_price": 1390,
+    "reference_url": "https://www.sodimac.cl/sodimac-cl/articulo/110261014/tee-bronce-so-so-so-1-2-1u/110261015",
+    "fuente": "Sodimac",
+    "sort_order": 26
+  },
+  {
+    "description": "Tee bronce SO-SO-SO 3/4\"",
+    "unit_name": "Und",
+    "unit_price": 2990,
+    "reference_url": "https://www.sodimac.cl/sodimac-cl/buscar?Ntt=tee+bronce+so+so+so+3%2F4",
+    "fuente": "estimado",
+    "sort_order": 27
+  },
+  {
+    "description": "Tee bronce SO-SO-SO 1\"",
+    "unit_name": "Und",
+    "unit_price": 5990,
+    "reference_url": "https://www.sodimac.cl/sodimac-cl/buscar?Ntt=tee+bronce+so+so+so+1",
+    "fuente": "estimado",
+    "sort_order": 28
+  },
+  {
+    "description": "Tee bronce SO-SO-SO 1 1/4\"",
+    "unit_name": "Und",
+    "unit_price": 9990,
+    "reference_url": "https://www.sodimac.cl/sodimac-cl/buscar?Ntt=tee+bronce+so+so+so+1+1%2F4",
+    "fuente": "estimado",
+    "sort_order": 29
+  },
+  {
+    "description": "Tee bronce SO-SO-SO 1 1/2\"",
+    "unit_name": "Und",
+    "unit_price": 14490,
+    "reference_url": "https://www.sodimac.cl/sodimac-cl/buscar?Ntt=tee+bronce+so+so+so+1+1%2F2",
+    "fuente": "estimado",
+    "sort_order": 30
+  },
+  {
+    "description": "Tee bronce SO-SO-SO 2\"",
+    "unit_name": "Und",
+    "unit_price": 22990,
+    "reference_url": "https://www.sodimac.cl/sodimac-cl/buscar?Ntt=tee+bronce+so+so+so+2",
+    "fuente": "estimado",
+    "sort_order": 31
+  },
+  {
+    "description": "Copla bronce SO-SO 1/2\"",
+    "unit_name": "Und",
+    "unit_price": 690,
+    "reference_url": "https://www.sodimac.cl/sodimac-cl/buscar?Ntt=copla+bronce+so+so+1%2F2",
+    "fuente": "estimado",
+    "sort_order": 32
+  },
+  {
+    "description": "Copla bronce SO-SO 3/4\"",
+    "unit_name": "Und",
+    "unit_price": 1190,
+    "reference_url": "https://www.sodimac.cl/sodimac-cl/buscar?Ntt=copla+bronce+so+so+3%2F4",
+    "fuente": "estimado",
+    "sort_order": 33
+  },
+  {
+    "description": "Copla bronce SO-SO 1\"",
+    "unit_name": "Und",
+    "unit_price": 2290,
+    "reference_url": "https://www.sodimac.cl/sodimac-cl/buscar?Ntt=copla+bronce+so+so+1",
+    "fuente": "estimado",
+    "sort_order": 34
+  },
+  {
+    "description": "Copla bronce SO-SO 1 1/4\"",
+    "unit_name": "Und",
+    "unit_price": 3990,
+    "reference_url": "https://www.sodimac.cl/sodimac-cl/buscar?Ntt=copla+bronce+so+so+1+1%2F4",
+    "fuente": "estimado",
+    "sort_order": 35
+  },
+  {
+    "description": "Copla bronce SO-SO 1 1/2\"",
+    "unit_name": "Und",
+    "unit_price": 5490,
+    "reference_url": "https://www.sodimac.cl/sodimac-cl/buscar?Ntt=copla+bronce+so+so+1+1%2F2",
+    "fuente": "estimado",
+    "sort_order": 36
+  },
+  {
+    "description": "Copla bronce SO-SO 2\"",
+    "unit_name": "Und",
+    "unit_price": 8990,
+    "reference_url": "https://www.sodimac.cl/sodimac-cl/buscar?Ntt=copla+bronce+so+so+2",
+    "fuente": "estimado",
+    "sort_order": 37
+  },
+  {
+    "description": "Terminal bronce SO-HE 1/2\"",
+    "unit_name": "Und",
+    "unit_price": 1490,
+    "reference_url": "https://www.sodimac.cl/sodimac-cl/buscar?Ntt=terminal+bronce+so+he+1%2F2",
+    "fuente": "estimado",
+    "sort_order": 38
+  },
+  {
+    "description": "Terminal bronce SO-HE 3/4\"",
+    "unit_name": "Und",
+    "unit_price": 2490,
+    "reference_url": "https://www.sodimac.cl/sodimac-cl/buscar?Ntt=terminal+bronce+so+he+3%2F4",
+    "fuente": "estimado",
+    "sort_order": 39
+  },
+  {
+    "description": "Terminal bronce SO-HE 1\"",
+    "unit_name": "Und",
+    "unit_price": 4290,
+    "reference_url": "https://www.sodimac.cl/sodimac-cl/buscar?Ntt=terminal+bronce+so+he+1",
+    "fuente": "estimado",
+    "sort_order": 40
+  },
+  {
+    "description": "Terminal bronce SO-HE 1 1/4\"",
+    "unit_name": "Und",
+    "unit_price": 6990,
+    "reference_url": "https://www.sodimac.cl/sodimac-cl/buscar?Ntt=terminal+bronce+so+he+1+1%2F4",
+    "fuente": "estimado",
+    "sort_order": 41
+  },
+  {
+    "description": "Terminal bronce SO-HE 1 1/2\"",
+    "unit_name": "Und",
+    "unit_price": 9490,
+    "reference_url": "https://www.sodimac.cl/sodimac-cl/buscar?Ntt=terminal+bronce+so+he+1+1%2F2",
+    "fuente": "estimado",
+    "sort_order": 42
+  },
+  {
+    "description": "Terminal bronce SO-HE 2\"",
+    "unit_name": "Und",
+    "unit_price": 14990,
+    "reference_url": "https://www.sodimac.cl/sodimac-cl/buscar?Ntt=terminal+bronce+so+he+2",
+    "fuente": "estimado",
+    "sort_order": 43
+  },
+  {
+    "description": "Válvula de bola bronce HI-HI 1/2\"",
+    "unit_name": "Und",
+    "unit_price": 7290,
+    "reference_url": "https://www.sodimac.cl/sodimac-cl/product/3281019/valvula-bola-1-2%22-hi-bronce",
+    "fuente": "Sodimac",
+    "sort_order": 44
+  },
+  {
+    "description": "Válvula de bola bronce HI-HI 3/4\"",
+    "unit_name": "Und",
+    "unit_price": 8490,
+    "reference_url": "https://www.sodimac.cl/sodimac-cl/buscar?Ntt=valvula+bola+3%2F4+bronce",
+    "fuente": "estimado",
+    "sort_order": 45
+  },
+  {
+    "description": "Válvula de bola bronce HI-HI 1\"",
+    "unit_name": "Und",
+    "unit_price": 9490,
+    "reference_url": "https://www.sodimac.cl/sodimac-cl/buscar?Ntt=valvula+bola+1+bronce",
+    "fuente": "estimado",
+    "sort_order": 46
+  },
+  {
+    "description": "Válvula de bola bronce HI-HI 1 1/4\"",
+    "unit_name": "Und",
+    "unit_price": 9990,
+    "reference_url": "https://hidroshop.cl/collections/valvulas-de-bronce-laton",
+    "fuente": "Hidroshop",
+    "sort_order": 47
+  },
+  {
+    "description": "Válvula de bola bronce HI-HI 1 1/2\"",
+    "unit_name": "Und",
+    "unit_price": 15990,
+    "reference_url": "https://hidroshop.cl/collections/valvulas-de-bronce-laton",
+    "fuente": "Hidroshop",
+    "sort_order": 48
+  },
+  {
+    "description": "Válvula de bola bronce HI-HI 2\"",
+    "unit_name": "Und",
+    "unit_price": 24990,
+    "reference_url": "https://hidroshop.cl/collections/valvulas-de-bronce-laton",
+    "fuente": "Hidroshop",
+    "sort_order": 49
+  }
+]

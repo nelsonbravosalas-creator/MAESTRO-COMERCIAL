@@ -75,6 +75,7 @@ export const DEFAULT_CATALOGS: CatalogsUI = {
   ],
   mec: [],
   ele: [],
+  cu: [],
 }
 
 // Error al guardar el Maestro de Precios que dice qué fila falló, para que la
@@ -161,6 +162,16 @@ const DEFAULT_CATEGORIES: CostCategory[] = [
     note: '',
     collapsed: true,
   },
+  {
+    id: 'cu',
+    label: 'Piping de Cobre',
+    margin: 30,
+    color: '#b45309',
+    showDetails: false,
+    showValues: false,
+    note: '',
+    collapsed: true,
+  },
 ]
 
 const DEFAULT_ITEMS: Record<CategoryId, CostItem[]> = {
@@ -171,6 +182,7 @@ const DEFAULT_ITEMS: Record<CategoryId, CostItem[]> = {
   ins: [{ id: 'i5', desc: '', unidad: 'Kg', cant: 0, unit: 0 }],
   mec: [{ id: 'i6', desc: '', unidad: 'Und', cant: 0, unit: 0 }],
   ele: [{ id: 'i7', desc: '', unidad: 'Und', cant: 0, unit: 0 }],
+  cu: [{ id: 'i8', desc: '', unidad: 'Tira 6m', cant: 0, unit: 0 }],
 }
 
 export function defaultCosteo(): {
@@ -668,6 +680,7 @@ export const useMaestro = create<MaestroState>()(
             ins: DEFAULT_ITEMS.ins.map(i => ({ ...i, id: `ins-${Date.now()}` })),
             mec: DEFAULT_ITEMS.mec.map(i => ({ ...i, id: `mec-${Date.now()}` })),
             ele: DEFAULT_ITEMS.ele.map(i => ({ ...i, id: `ele-${Date.now()}` })),
+            cu: DEFAULT_ITEMS.cu.map(i => ({ ...i, id: `cu-${Date.now()}` })),
           },
           scope: isMtc ? [...DEFAULT_SCOPE_MAINTENANCE] : [...DEFAULT_SCOPE],
           exclusions: isMtc ? [...DEFAULT_EXCLUSIONS_MAINTENANCE] : [...DEFAULT_EXCLUSIONS],
@@ -1157,7 +1170,7 @@ export const useMaestro = create<MaestroState>()(
 
       saveCatalogs: async () => {
         const { catalogs } = get()
-        const CATS: CategoryId[] = ['mo', 'log', 'mat', 'rep', 'ins', 'mec', 'ele']
+        const CATS: CategoryId[] = ['mo', 'log', 'mat', 'rep', 'ins', 'mec', 'ele', 'cu']
         const catLabel = (id: CategoryId) => DEFAULT_CATEGORIES.find(c => c.id === id)?.label ?? id
 
         // Antes de tocar el backend: una fila sin descripción o sin unidad
@@ -1240,6 +1253,30 @@ export const useMaestro = create<MaestroState>()(
         quotations: s.quotations,
         activeId: s.activeId,
       }),
+      // Lo guardado antes de que existiera una categoría (p.ej. "Piping de
+      // Cobre") no la trae: se completa con los valores por defecto.
+      merge: (persisted, current) => {
+        const p = (persisted ?? {}) as Partial<MaestroState>
+        const quotations = (p.quotations ?? current.quotations).map(q => {
+          const ids = new Set((q.categories ?? []).map(c => c.id))
+          const faltantes = DEFAULT_CATEGORIES.filter(c => !ids.has(c.id))
+          if (faltantes.length === 0 && q.items && DEFAULT_CATEGORIES.every(c => q.items[c.id]))
+            return q
+          const items = { ...q.items } as Record<CategoryId, CostItem[]>
+          for (const c of DEFAULT_CATEGORIES) if (!items[c.id]) items[c.id] = []
+          return {
+            ...q,
+            categories: [...(q.categories ?? []), ...faltantes.map(c => ({ ...c }))],
+            items,
+          }
+        })
+        return {
+          ...current,
+          ...p,
+          catalogs: { ...DEFAULT_CATALOGS, ...(p.catalogs ?? {}) },
+          quotations,
+        }
+      },
     }
   )
 )

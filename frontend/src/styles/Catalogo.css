@@ -416,6 +416,44 @@
   text-align: center;
 }
 
+/* Link de referencia del artículo (tienda) */
+.cat-col-ref {
+  width: 72px;
+  text-align: center;
+}
+.cat-ref-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.cat-btn-ref,
+.cat-btn-ref-edit {
+  width: 26px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  border-radius: 4px;
+  color: var(--text-muted);
+  cursor: pointer;
+  text-decoration: none;
+  font-size: 13px;
+}
+.cat-btn-ref:hover,
+.cat-btn-ref-edit:hover {
+  background: var(--info-bg);
+  color: var(--primary-text);
+}
+.cat-btn-ref--empty {
+  opacity: 0.25;
+  cursor: default;
+}
+.cat-btn-ref--empty:hover {
+  background: transparent;
+}
+
 /* Celdas editables */
 .cat-cell-input {
   width: 100%;

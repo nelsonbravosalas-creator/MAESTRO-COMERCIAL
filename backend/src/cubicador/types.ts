@@ -4,7 +4,7 @@
 
 export type PerfilId = 'hvac' | 'cierre_metalico'
 export type EstadoPregunta = 'pendiente' | 'respondida' | 'no_sabe'
-export type CategoriaLinea = 'mo' | 'log' | 'mat' | 'rep' | 'ins' | 'mec' | 'ele'
+export type CategoriaLinea = 'mo' | 'log' | 'mat' | 'rep' | 'ins' | 'mec' | 'ele' | 'cu'
 export interface Supuesto {
   clave: string
   texto: string

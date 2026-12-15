@@ -6,6 +6,7 @@ export const CATEGORIAS_CUBICADOR: ReadonlyArray<{ id: CubicadorCategoria; nombr
   { id: 'ins', nombre: 'Insumos Industriales y Gases' },
   { id: 'mec', nombre: 'Materiales Mecánico' },
   { id: 'ele', nombre: 'Materiales Eléctricos' },
+  { id: 'cu', nombre: 'Piping de Cobre' },
   { id: 'mo', nombre: 'Mano de obra' },
   { id: 'rep', nombre: 'Repuestos' },
   { id: 'log', nombre: 'Logística' },

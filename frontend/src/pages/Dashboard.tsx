@@ -46,6 +46,7 @@ const CAT_COLORS: Record<string, string> = {
   ins: '#d97706',
   mec: '#7c2d12',
   ele: '#a16207',
+  cu: '#b45309',
 }
 const CAT_LABELS: Record<string, string> = {
   mo: 'M. de Obra',
@@ -55,6 +56,7 @@ const CAT_LABELS: Record<string, string> = {
   ins: 'Insumos',
   mec: 'Mat. Mecánico',
   ele: 'Mat. Eléctricos',
+  cu: 'Piping Cobre',
 }
 
 const TOOLTIP_STYLE: React.CSSProperties = {
@@ -259,10 +261,11 @@ export const Dashboard: React.FC = () => {
       ins: 0,
       mec: 0,
       ele: 0,
+      cu: 0,
     }
     activeQuotes.forEach(q => {
       if (!q.items || !q.categories?.length) return
-      ;(['mo', 'log', 'mat', 'rep', 'ins', 'mec', 'ele'] as CategoryId[]).forEach(cat => {
+      ;(['mo', 'log', 'mat', 'rep', 'ins', 'mec', 'ele', 'cu'] as CategoryId[]).forEach(cat => {
         cats[cat] += calcCat(cat, q.categories, q.items).venta
       })
     })
